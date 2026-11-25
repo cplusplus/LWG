@@ -25,8 +25,7 @@ Set priority to 3 after reflector poll.
 expression is an xvalue doesn't mean <tt>operator*</tt> returns by reference."
 </p>
 
-<p><strong>Previous resolution [SUPERSEDED]:</strong></p>
-<blockquote class="note">
+<superseded>
 <p>
 This wording is relative to <paper num="N4917"/>.
 </p>
@@ -51,7 +50,7 @@ denote the type <tt>iterator_traits&lt;iterator_t&lt;<i>Base</i>&gt;&gt;::iterat
 </li>
 
 </ol>
-</blockquote>
+</superseded>
 
 <note>2023-01-22; Jiang An comments and provides improved wording</note>
 <p>
