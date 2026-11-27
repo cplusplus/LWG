@@ -1,0 +1,94 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4644" status="New">
+<title>Strides of empty `layout_left` and `layout_right` mappings can be unrepresentable</title>
+<section>
+<sref ref="[mdspan.layout.left.cons]"/>
+<sref ref="[mdspan.layout.right.cons]"/>
+</section>
+<submitter>Ian McCulloch</submitter>
+<date>20 Nov 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+The constructors of `layout_left::mapping` and `layout_right::mapping` require 
+only that "the size of the multidimensional index space `e` is representable as a 
+value of type `index_type`". When an extent is zero the size is zero, so this holds 
+whatever the other extents are. `stride(r)` returns 
+<tt>extents().<i>fwd-prod-of-extents</i>(r)</tt> for `layout_left` and 
+<tt>extents().<i>rev-prod-of-extents</i>(r)</tt> for `layout_right`, and 
+those products contain the zero extent only for some `r`. For example:
+</p>
+<blockquote><pre>
+using E = std::dextents&lt;std::int64_t, 3&gt;;
+constexpr std::int64_t n = std::int64_t{1} &lt;&lt; 32;
+std::layout_right::mapping&lt;E&gt; m(E{0, n, n});   // size 0: precondition holds
+auto s = m.stride(0);                          // n * n == 2^64, not representable
+</pre></blockquote>
+<p>
+No precondition excludes this. The layout mapping requirements (<sref ref="[mdspan.layout.reqmts]"/>) 
+give `m.stride(r)` the result type `index_type` without a representability condition, 
+so `stride(0)` has no representable result. A conversion to `layout_stride` reads 
+`other.stride(r)` and inherits the problem.
+<p/>
+LWG <iref ref="4545"/> identifies the same overflow for the padded layouts' converting 
+constructors, and notes that `layout_stride` requires "only `required_span_size` to be 
+representable, allowing strides to overflow". For a nonempty index space every canonical 
+stride is at most the size, so only empty mappings are affected. Such shapes are unusual, 
+but nothing excludes them.
+<p/>
+<b>Suggested Resolution:</b>
+<p/>
+<b>Option A</b>
+<p/>
+Add to the preconditions of each `layout_left::mapping` and `layout_right::mapping` 
+constructor that establishes extents `e` (from `extents_type`, or from `other.extents()` 
+in the converting constructors):
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+The product of `e.extent(r)` over every rank index `r` with `e.extent(r) != 0` is 
+representable as a value of type `index_type`.
+</p>
+</blockquote>
+<p>
+Every `layout_left` or `layout_right` stride is either zero or a product of a subset of 
+the nonzero extents, so this makes every canonical stride representable.
+<p/>
+The condition is also invariant under permutation of the extents, which a condition on the 
+strides alone is not. With `index_type std::int32_t` and <tt>n = 1 &lt;&lt; 16</tt>, 
+`layout_right` with extents `{n, 0, n}` has representable strides `{0, n, 1}`, but the 
+same layout with the permuted extents `{0, n, n}` needs stride `n * n`. Requiring the product 
+of the nonzero extents to be representable is necessary and sufficient for every canonical 
+stride of both layouts to be representable under every permutation of the extents. 
+It is sufficient by the subset argument above. It is necessary because placing all the nonzero 
+extents before a zero extent in `layout_left`, or after it in `layout_right`, makes the stride 
+of the zero-extent axis their full product. Without it, whether an empty canonical mapping is 
+valid depends on the order of dimensions that are otherwise interchangeable, and a generic 
+algorithm that permutes extents and then constructs a canonical mapping, as materializing a 
+permuted view does, can turn a valid empty mapping into an invalid one.
+<p/>
+<b>Option B</b>
+<p/>
+An alternative resolution would be to require only the strides of a given order to be representable. 
+Add to the `layout_left::mapping` constructors
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+<tt>e.<i>fwd-prod-of-extents</i>(r)</tt> is representable as a value of type `index_type` 
+for every rank index `r` of `e`.
+</p>
+</blockquote>
+<p>
+and the same to `layout_right::mapping` with <tt><i>rev-prof-of-extents</i></tt>. 
+<p/>
+This removes the overflow in `stride(r)` but keeps validity dependent on the order of the extents, as above.
+</p>
+</discussion>
+
+<resolution>
+</resolution>
+
+</issue>
