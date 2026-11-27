@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4646" status="New">
+<title><tt>&lt;numeric&gt;</tt> should include <tt>&lt;compare&gt;</tt></title>
+<section>
+<sref ref="[numeric.ops.overview]"/>
+</section>
+<submitter>Sergey Zubkov</submitter>
+<date>23 Nov 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+It was pointed out in <a href="https://github.com/cplusplus/draft/pull/9422#discussion_r4659309235">
+https://github.com/cplusplus/draft/pull/9422#discussion_r4659309235</a> 
+that `std::wide_result` has <tt>operator&lt;=&gt;</tt>, but header <tt>&lt;numeric&gt;</tt> 
+does not include <tt>&lt;compare&gt;</tt>, which is inconsistent. LWG <iref ref="4416"/> 
+recently added <tt>#include &lt;compare&gt;</tt> to <tt>&lt;meta&gt;</tt> for the same kind of reason.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5054"/>.
+</p>
+
+<ol>
+<li>
+<p>Modify the header <tt>&lt;numeric&gt;</tt> synopsis in <sref ref="[numeric.ops.overview]"/> as indicated:</p>
+
+<blockquote><pre>
+<i>// mostly freestanding</i>
+<ins>#include &lt;compare&gt; // see <sref ref="[compare.syn]"/></ins>
+
+namespace std {
+  [&hellip;]
+}
+</pre></blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
