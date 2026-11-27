@@ -1,0 +1,138 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4645" status="New">
+<title>Clarify how physical time observations relate to abstract machine execution</title>
+<section>
+<sref ref="[time.clock.steady]"/>
+</section>
+<submitter>jim x</submitter>
+<date>23 Nov 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+According to <sref ref="[time.clock.steady]"/> p1:
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+Objects of class `steady_clock` represent clocks for which values of `time_point` 
+never decrease as physical time advances and for which values of `time_point` 
+advance at a steady rate relative to real time. That is, the clock may not be adjusted.
+</p>
+</blockquote>
+<p>
+And <sref ref="[time.clock.req]"/> p2 specifies: 
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+`C1::now()`: Returns a `time_point` object representing the current point in time.  
+</p>
+</blockquote>
+<p>
+Furthermore, <sref ref="[intro.execution]"/> p8 and <sref ref="[stmt.pre]"/> p1 define 
+the intra-thread evaluation order: 
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+If <i>A</i> is sequenced before <i>B</i> (or, equivalently, <i>B</i> is sequenced after <i>A</i>), 
+then the execution of <i>A</i> shall precede the execution of <i>B</i>. 
+</p>
+</blockquote>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+Except as indicated, statements are executed in sequence (<sref ref="[intro.execution]"/>).
+</p>
+</blockquote>
+<p>
+Now consider the following example:
+</p>
+<blockquote><pre>
+#include &lt;thread&gt;
+#include &lt;atomic&gt;
+#include &lt;chrono&gt;
+#include &lt;iostream&gt;
+
+int main() {
+  std::chrono::steady_clock::time_point c1, c2;
+  int read = 0;
+  std::atomic&lt;int&gt; val = 0;
+
+  std::thread t1([&amp;]() {
+    val.store(1, std::memory_order::relaxed);    // #0
+    c1 = std::chrono::steady_clock::now();       // #1
+  });
+
+  std::thread t2([&amp;]() {
+    c2 = std::chrono::steady_clock::now();       // #2
+    read = val.load(std::memory_order::relaxed); // #3
+  });
+
+  t1.join();
+  t2.join();
+
+  if (c1 &lt; c2) {
+    std::cout &lt;&lt; read;
+  }
+}
+</pre></blockquote>
+<p>
+Suppose the execution yields <tt>c1 &lt; c2</tt>. From the perspective of the abstract machine:
+</p>
+<ol>
+<li><p>
+In thread `t1`, `#0` is sequenced before `#1`. By <sref ref="[intro.execution]"/> p8, the evaluation 
+of `#0` precedes `#1`. Since `#1` observes a point in physical time `c1`, `#0` is executed no later 
+than physical time `c1`.
+</p></li>
+<li><p>
+Similarly, in thread `t2`, `#2` is sequenced before `#3`. The evaluation of `#2` precedes `#3`. 
+Since `#2` observes physical time `c2`, `#3` is executed no earlier than physical time `c2`.
+</p></li>
+<li><p>
+Given <tt>c1 &lt; c2</tt>, this establishes an apparent temporal order in physical time: 
+<tt>#0 &lt;= c1 &lt; c2 &lt;= #3</tt>.
+</p></li>
+</ol>
+<p>
+However, from the standpoint of the memory model (<sref ref="[intro.multithread]"/>):
+</p>
+<ul>
+<li><p>
+There is no synchronizes-with relationship between `t1` and `t2` (relaxed operations do not synchronize).
+</p></li>
+<li><p>
+Consequently, `#0` does not happen before `#3`.
+</p></li>
+<li><p>
+Therefore, the memory model permits `#3` to observe `read == 0`.
+</p></li>
+</ul>
+<p>
+This exposes a fundamental tension: Does the physical timeline observed via `now()` 
+imply any execution in temporal order across threads within the abstract machine? 
+Specifically: Does the observation <tt>c1 &lt; c2</tt> combined with `read == 0` mean 
+that the abstract machine formally permits measuring "inter-thread store-to-load visibility latency"?
+<p/>
+Currently, the standard treats real/physical time as an external concept that is 
+observable via <tt>&lt;chrono&gt;</tt>, but fails to formally integrate it into the execution model.
+<p/>
+The standard currently makes physical time observable through `std::chrono::steady_clock::now()`, 
+but fails to specify the semantics of such observations in conjunction with the control 
+flow/memory order. It is completely vague whether sampling real time allows programmers to reason 
+about the temporal ordering of evaluations across threads. Clarification is requested to bridge the 
+gap between <sref ref="[time.clock]"/> and the abstract machine's control flow.
+</p>
+<p>
+<b>Suggested resolution:</b>
+<p/>
+I suggest explicitly specifying that the value returned by `now()` does not participate in any 
+relationships implied by control flow, nor can it be used to deduce any partial ordering in physical 
+time regarding the execution of surrounding evaluations.
+</p>
+</discussion>
+
+<resolution>
+</resolution>
+
+</issue>
