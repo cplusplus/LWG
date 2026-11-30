@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8' standalone='no'?>
 <!DOCTYPE issue SYSTEM "lwg-issue.dtd">
 
-<issue num="4603" status="Voting">
+<issue num="4603" status="WP">
 <title>`layout_stride` should accept zero strides for empty `extents`</title>
 <section>
 <sref ref="[mdspan.layout.stride.cons]"/>
@@ -96,6 +96,7 @@ in the range <tt>[1, <i>rank_</i>)</tt>, where <tt><i>p<sub><del>i</del><ins>k</
 
 <note>2026-07-17 LWG telecon; Change status New &rarr; Ready.</note>
 
+<note>Búzios 2026-11-21; Status changed: Voting &rarr; WP.</note>
 </discussion>
 
 <resolution>

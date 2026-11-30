@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8' standalone='no'?>
 <!DOCTYPE issue SYSTEM "lwg-issue.dtd">
 
-<issue num="2713" status="Voting">
+<issue num="2713" status="WP">
 <title>More missing allocator-extended constructors for unordered containers</title>
 <section><sref ref="[unord]"/></section>
 <submitter>Billy Robert O'Neal III</submitter>
@@ -1235,6 +1235,7 @@ namespace std {
 
 
 <note>Brno 2026-06-11; Change status: New &rarr; Ready.</note>
+<note>Búzios 2026-11-21; Status changed: Voting &rarr; WP.</note>
 </discussion>
 
 <resolution>

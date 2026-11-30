@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8' standalone='no'?>
 <!DOCTYPE issue SYSTEM "lwg-issue.dtd">
 
-<issue num="3985" status="Voting">
+<issue num="3985" status="WP">
 <title><tt>ranges::to</tt> should <i>Mandates</i> <tt>C</tt> not to be view</title>
 <section><sref ref="[range.utility.conv.to]"/><sref ref="[range.utility.conv.adaptors]"/></section>
 <submitter>Hewill Kang</submitter>
@@ -40,6 +40,7 @@ Set priority to 3 after reflector poll.
 
 
 <note>2026-09-11; LWG telecon. Status changed: New &rarr; Ready.</note>
+<note>Búzios 2026-11-21; Status changed: Voting &rarr; WP.</note>
 </discussion>
 
 <resolution>

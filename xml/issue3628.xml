@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8' standalone='no'?>
 <!DOCTYPE issue SYSTEM "lwg-issue.dtd">
 
-<issue num="3628" status="Voting">
+<issue num="3628" status="WP">
 <title>"<i>Effects:</i> Equivalent to:" and uninitialized memory algorithms</title>
 <section><sref ref="[specialized.algorithms]"/></section>
 <submitter>Jiang An</submitter>
@@ -44,6 +44,7 @@ no effect of the sort claimed. But since that appears to be a common misinterpre
 this wording adds a note to put it to rest.</p>
 
 <note>2026-08-28 LWG telecon; Status changed: New &rarr; Ready.</note>
+<note>Búzios 2026-11-21; Status changed: Voting &rarr; WP.</note>
 </discussion>
 
 <resolution>

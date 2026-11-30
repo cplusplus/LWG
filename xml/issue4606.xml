@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8' standalone='no'?>
 <!DOCTYPE issue SYSTEM "lwg-issue.dtd">
 
-<issue num="4606" status="Voting">
+<issue num="4606" status="WP">
 <title>Bullet (4.3) preconditions are too strict to implement `submdspan`</title>
 <section><sref ref="[mdspan.layout.stride.cons]"/></section>
 <submitter>Mark Hoemmen</submitter>
@@ -187,6 +187,7 @@ in the range <tt>[<i>m</i>+1, <i>rank_</i>)</tt>,</ins> <tt>s[<i>p<sub>i</sub></
 
 <note>2026-08-21 LWG telecon. Status changed: Open &rarr; Ready</note>
 
+<note>Búzios 2026-11-21; Status changed: Voting &rarr; WP.</note>
 </discussion>
 
 <resolution>

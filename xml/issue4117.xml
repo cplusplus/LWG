@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8' standalone='no'?>
 <!DOCTYPE issue SYSTEM "lwg-issue.dtd">
 
-<issue num="4117" status="Voting">
+<issue num="4117" status="WP">
 <title><tt>generator::<i>iterator</i></tt> should provide <tt>iterator_concept</tt></title>
 <section><sref ref="[coro.generator.iterator]"/></section>
 <submitter>Hewill Kang</submitter>
@@ -29,6 +29,7 @@ must be present to model the iterator concepts,
 we're just adding it in one place in a standard library type.
 </p>
 
+<note>Búzios 2026-11-21; Status changed: Voting &rarr; WP.</note>
 </discussion>
 
 <resolution>

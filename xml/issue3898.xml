@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8' standalone='no'?>
 <!DOCTYPE issue SYSTEM "lwg-issue.dtd">
 
-<issue num="3898" status="Voting">
+<issue num="3898" status="WP">
 <title>Possibly unintended preconditions for completion functions of <tt>std::barrier</tt></title>
 <section><sref ref="[thread.barrier.class]"/></section>
 <submitter>Jiang An</submitter>
@@ -144,6 +144,7 @@ is <code>false</code>.
 <p> Needs an update to the gigantic "when do we call `std::terminate`?" note.</p>
 
 <note>2026-09-11; LWG telecon. Status changed: New &rarr; Ready.</note>
+<note>Búzios 2026-11-21; Status changed: Voting &rarr; WP.</note>
 </discussion>
 
 <resolution>

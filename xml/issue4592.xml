@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8' standalone='no'?>
 <!DOCTYPE issue SYSTEM "lwg-issue.dtd">
 
-<issue num="4592" status="Voting">
+<issue num="4592" status="WP">
 <title>Preconditions of some virtual functions `std::codecvt` on character ranges are in a possibly unintended form</title>
 <section><sref ref="[locale.codecvt.virtuals]"/></section>
 <submitter>Jiang An</submitter>
@@ -26,6 +26,7 @@ to point to elements of different array subobjects in the same complete object, 
 Set status to Tentatively Ready after 6 votes in favour during reflector poll.
 </p>
 <p>This change has no practical impact, because this was always the real precondition anyway.</p>
+<note>Búzios 2026-11-21; Status changed: Voting &rarr; WP.</note>
 </discussion>
 
 <resolution>

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8' standalone='no'?>
 <!DOCTYPE issue SYSTEM "lwg-issue.dtd">
 
-<issue num="3353" status="Voting">
+<issue num="3353" status="WP">
 <title><tt>locale</tt>'s copy assignment operator should return <tt>locale&amp;</tt></title>
 <section><sref ref="[locale]"/></section>
 <submitter>Stephan T. Lavavej</submitter>
@@ -30,6 +30,7 @@ them weren't rigorously followed.)
 divergence.</p>
 
 <note>Brno 2026-06-10; Change status: New &rarr; Ready.</note>
+<note>Búzios 2026-11-21; Status changed: Voting &rarr; WP.</note>
 </discussion>
 
 <resolution>
