@@ -82,12 +82,16 @@ Suppose the execution yields <tt>c1 &lt; c2</tt>. From the perspective of the ab
 <ol>
 <li><p>
 In thread `t1`, `#0` is sequenced before `#1`. By <sref ref="[intro.execution]"/> p8, the evaluation 
-of `#0` precedes `#1`. Since `#1` observes a point in physical time `c1`, `#0` is executed no later 
-than physical time `c1`.
+of `#0` precedes `#1`. Since the evaluation of `#1` executed by the control flow `t1` samples a 
+global monotonic clock at this point and observes a point in physical time c1, `#0` is executed no 
+later than physical time `c1`, where the symbol `#0` means the point in physical time when the control 
+flow executes the statement.
 </p></li>
 <li><p>
 Similarly, in thread `t2`, `#2` is sequenced before `#3`. The evaluation of `#2` precedes `#3`. 
-Since `#2` observes physical time `c2`, `#3` is executed no earlier than physical time `c2`.
+Since the evaluation of `#2` executed by the control flow `t2` samples a global monotonic clock at 
+this point and observes a point in physical time `c2`,  `#3` is executed no earlier than physical time 
+`c2`, where the symbol `#3` means the point in physical time when the control flow executes the statement.
 </p></li>
 <li><p>
 Given <tt>c1 &lt; c2</tt>, this establishes an apparent temporal order in physical time: 
