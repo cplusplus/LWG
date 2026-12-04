@@ -1,0 +1,79 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4647" status="New">
+<title>Clarify whether an atomic operation is the function call expression or an evaluation within the invocation</title>
+<section>
+<sref ref="[atomics.types.operations]"/>
+</section>
+<submitter>jim x</submitter>
+<date>30 Nov 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+Consider the following example:
+</p>
+<blockquote><pre>
+#include &lt;atomic&gt;
+
+int main() 
+{
+  std::atomic&lt;int&gt; value = 1;
+  auto r = value.load() + value.load();
+}
+</pre></blockquote>
+<p>
+In this example, it is intuitively expected that the two atomic load operations are indeterminately 
+sequenced with respect to each other, rather than being unsequenced.
+<p/>
+The intended rule to establish this ordering is <sref ref="[intro.execution]"/> p12:
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+For each function invocation <i>F</i>, each evaluation that does not occur within <i>F</i> [&hellip;] 
+is either sequenced before all evaluations that occur within <i>F</i> or sequenced after all evaluations 
+that occur within <i>F</i>; [&hellip;]
+</p>
+</blockquote>
+<p>
+However, according to <sref ref="[intro.execution]"/> p10:
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+Except where noted, evaluations of operands of individual operators and of subexpressions of individual 
+expressions are unsequenced.
+</p>
+</blockquote>
+<p>
+The function call expressions themselves (the two instances of `value.load()`) are subexpressions of 
+the operands of the `+` operator. A function call expression does not occur <em>within</em> the function 
+invocation it initiates.
+<p/>
+If the "atomic operation" (the actual memory load) is interpreted as the evaluation of the function 
+call expression itself, <sref ref="[intro.execution]"/> p12 would not apply between the two loads, 
+leaving them formally unsequenced under <sref ref="[intro.execution]"/> p10.
+<p/>
+Conversely, if the atomic operation is understood to be a hypothetical evaluation that occurs 
+<em>within</em> the function body of the invoked function, then <sref ref="[intro.execution]"/> p12 
+successfully orders the evaluations occurring within the first invocation relative to those 
+in the second invocation, making them indeterminately sequenced.
+<p/>
+Since standard library atomic operations are often implemented via compiler intrinsics/builtins, 
+the current wording in <sref ref="[atomics.types.operations]"/> does not make it sufficiently 
+clear whether the effects (the atomic read/write) constitute evaluations occurring <em>within</em> 
+a function invocation.
+<p/>
+<b>Suggested Resolution:</b>
+<p/>
+Clarify in <sref ref="[atomics.types.generic.general]"/> (or <sref ref="[atomics.types.operations]"/>) 
+that <b>an atomic operation is modeled as an evaluation (or a set of evaluations taken as a whole) 
+occurring within the corresponding function invocation</b>, ensuring that <sref ref="[intro.execution]"/> p12 
+guarantees they are indeterminately sequenced when invoked within unsequenced subexpressions.
+</p>
+</discussion>
+
+<resolution>
+</resolution>
+
+</issue>
