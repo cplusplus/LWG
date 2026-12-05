@@ -1,0 +1,97 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4651" status="New">
+<title><tt>any_view::<i>iterator</i></tt> should not provide <tt>operator&lt;</tt> in the random-access case</title>
+<section>
+<sref ref="[range.any.iterator]"/>
+</section>
+<submitter>Hewill Kang</submitter>
+<date>04 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+In the random-access case, <tt>any_view::<i>iterator</i></tt> provides <tt>operator&lt;=&gt;</tt>. 
+The relational comparison operators (<tt>operator&lt;</tt>, <tt>operator&gt;</tt>, <tt>operator&lt;=</tt>, 
+and <tt>operator&gt;=</tt>) are already supported through rewritten candidates, so declaring them separately 
+is unnecessary.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to the working draft SNAPSHOT obtained from
+<a href="https://github.com/cplusplus/draft/actions/runs/47211814360/artifacts/15777089850">[2026-11 LWG Motion 5] P3411R7 any_view</a>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[range.any.iterator]"/> as indicated:</p>
+
+<blockquote>
+<blockquote>
+<pre>
+namespace std::ranges {
+  template&lt;class Element,
+           any_view_options Opts,
+           class Ref,
+           class RValueRef,
+           class Diff&gt;
+  class any_view&lt;Element, Opts, Ref, RValueRef, Diff&gt;::<i>iterator</i> {
+  public:
+    [&hellip;]
+    <del>friend constexpr bool operator&lt;(const <i>iterator</i>&amp; x, const <i>iterator</i>&amp; y);
+    friend constexpr bool operator&gt;(const <i>iterator</i>&amp; x, const <i>iterator</i>&amp; y);
+    friend constexpr bool operator&lt;=(const <i>iterator</i>&amp; x, const <i>iterator</i>&amp; y);
+    friend constexpr bool operator&gt;=(const <i>iterator</i>&amp; x, const <i>iterator</i>&amp; y);</del>
+    
+    friend constexpr strong_ordering operator&lt;=&gt;(const <i>iterator</i>&amp; x, const <i>iterator</i>&amp; y);    
+    [&hellip;]
+  };
+}
+</pre>
+</blockquote>
+[&hellip;]
+<pre>
+<del>friend constexpr bool operator&lt;(const <i>iterator</i>&amp; x, const <i>iterator</i>&amp; y);
+friend constexpr bool operator&gt;(const <i>iterator</i>&amp; x, const <i>iterator</i>&amp; y);
+friend constexpr bool operator&lt;=(const <i>iterator</i>&amp; x, const <i>iterator</i>&amp; y);
+friend constexpr bool operator&gt;=(const <i>iterator</i>&amp; x, const <i>iterator</i>&amp; y);</del>
+</pre>
+<blockquote>
+<p>
+<del>-26- <i>Constraints</i>: <tt><i>any-view-flag-is-set</i>(Opts, any_view_options::random_access)</tt> is `true`.</del>
+<p/>
+<del>-27- Let <tt><i>op</i></tt> be the operator.</del>
+<p/>
+<del>-28- <i>Effects</i>:</del>
+</p>
+<ol style="list-style-type: none">
+<li><p>
+<del>(28.1) &mdash; If `x` and `y` hold target iterator objects of the same type, equivalent to:</del>
+</p>
+<blockquote><pre>
+<del>return it1 <i>op</i> it2;</del>
+</pre></blockquote>
+<p>
+<del>where `it1` and `it2` designate the target iterator objects of `x` and `y` respectively.</del>
+</p></li>
+<li><p>
+<del>(28.2) &mdash; Otherwise, if both `x` and `y` hold no target iterator object, equivalent to:</del>
+</p>
+<blockquote><pre>
+<del>return 0 <i>op</i> 0;</del>
+</pre></blockquote></li>
+<li><p>
+<del>(28.3) &mdash; Otherwise, the behavior is erroneous and the return value is unspecified.</del>
+</p></li>
+</ol>
+</blockquote>
+
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
