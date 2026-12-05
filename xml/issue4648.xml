@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4648" status="New">
+<title>`any_view` should <i>Mandates</i> the relationship between `Ref` and `RValueRef`</title>
+<section>
+<sref ref="[range.any.general]"/>
+</section>
+<submitter>Hewill Kang</submitter>
+<date>03 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+This is also the requirement that make it essential for iterator to model
+`indirectly_readable`; we should <i>Mandates</i> it to prevent unreasonable `any_view`
+specializations that fail to satisfy `input_range`.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to the working draft SNAPSHOT obtained from
+<a href="https://github.com/cplusplus/draft/actions/runs/47211814360/artifacts/15777089850">[2026-11 LWG Motion 5] P3411R7 any_view</a>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[range.any.general]"/> as indicated:</p>
+
+<blockquote>
+<p>
+A program that instantiates a specialization of `any_view` is ill-formed unless all the
+following are true:
+</p>
+<ol style="list-style-type: none">
+<li><p>
+(2.1) &mdash; <code>Element</code> is an object type.
+</p></li>
+<li><p>
+(2.2) &mdash; <tt><i>any-view-flag-is-set</i>(Opts, any_view_options::input)</tt> is `true`.
+</p></li>
+<li><p>
+(2.3) &mdash; <code>common_reference_with&lt;Ref&amp;&amp;, remove_cv_t&lt;Element&gt;&amp;&gt;</code> is modeled.
+</p></li>
+<li><p>
+<ins>(2.?) &mdash; <code>common_reference_with&lt;Ref&amp;&amp;, RValueRef&amp;&amp;&gt;</code> is modeled.</ins>
+</p></li>
+<li><p>
+(2.4) &mdash; <code>common_reference_with&lt;RValueRef&amp;&amp;, const remove_cv_t&lt;Element&gt;&amp;&gt;</code> is
+modeled.
+</p></li>
+<li><p>
+[&hellip;]
+</p></li>
+</ol>
+
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
