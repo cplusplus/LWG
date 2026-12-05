@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4649" status="New">
+<title>`any_view::iterator::operator*()` should not do an explicit conversion</title>
+<section>
+<sref ref="[range.any.iterator]"/>
+</section>
+<submitter>Hewill Kang</submitter>
+<date>03 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+`any_view` only requires that the reference of the target view object be implicitly convertible to 
+`Ref` via `is_convertible_v`. This implies that no explicit conversion is necessary during dereferencing, 
+as such a conversion could potentially be ill-formed.
+<p/>
+We could also require explicit conversion via `convertible_to`, but this does not seem to offer any particular value.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to the working draft SNAPSHOT obtained from
+<a href="https://github.com/cplusplus/draft/actions/runs/47211814360/artifacts/15777089850">[2026-11 LWG Motion 5] P3411R7 any_view</a>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[range.any.iterator]"/> as indicated:</p>
+
+<blockquote>
+<pre>
+constexpr Ref operator*() const;
+</pre>
+<blockquote>
+<p>
+-5- <i>Preconditions</i>: `*this` holds a target iterator object.
+<p/>
+-6- <i>Returns</i>: <tt><del>static_cast&lt;Ref&gt;(</del>*it<del>)</del></tt>, where `it` is 
+an lvalue designating the target iterator object of `*this`.
+</p>
+</blockquote>
+[&hellip;]
+<pre>
+friend constexpr RValueRef iter_move(const <i>iterator</i>&amp; iter);
+</pre>
+<blockquote>
+<p>
+-39- <i>Preconditions</i>: `iter` holds a target iterator object.
+<p/>
+-40- <i>Returns</i>: <tt><del>static_cast&lt;RValueRef&gt;(</del>ranges::iter_move(it)<del>)</del></tt>, where `it` is 
+an lvalue designating the target iterator object of `iter`.
+</p>
+</blockquote>
+
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
