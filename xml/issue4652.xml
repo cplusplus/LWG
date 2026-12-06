@@ -57,12 +57,22 @@ template&lt;class Rng&gt; constexpr any_view(Rng&amp;&amp; rng);
 [&hellip;]
 </p></li>
 <li><p>
-(2.7) &mdash; <del>let `R` be <tt>remove_cvref_t&lt;Rng&gt;</tt>,</del> if 
+(2.7) &mdash; let `R` be <tt>remove_cvref_t&lt;Rng&gt;</tt>, if 
 <tt><i>any-view-flag-is-set</i>(Opts, any_view_options::borrowed)</tt> is `true` 
-<del>and <tt>enable_view&lt;R&gt;</tt> is `true`</del>, 
-<tt><ins>enable_</ins>borrowed_range&lt;<ins>views::all_t&lt;</ins>R<ins>ng&gt;</ins>&gt;</tt> 
-is `true`,
+<del>and <tt>enable_view&lt;R&gt;</tt> is `true`, <tt>borrowed_range&lt;R&gt;</tt> 
+is `true`,</del><ins>:</ins>
+</p>
+<ol style="list-style-type: none">
+<li><p>
+<ins>(2.7.1) &mdash; if <tt>enable_view&lt;R&gt;</tt> is `true`, 
+<tt>enable_borrowed_range&lt;R&gt;</tt> is `true`,</ins>
 </p></li>
+<li><p>
+<ins>(2.7.2) &mdash; otherwise, if <tt>is_lvalue_reference_v&lt;Rng&gt;</tt> is `false`, 
+<tt>enable_borrowed_range&lt;R&gt;</tt> is `true`,</ins>
+</p></li>
+</ol>
+</li>
 <li><p>
 [&hellip;]
 </p></li>
