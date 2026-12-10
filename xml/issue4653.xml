@@ -1,0 +1,202 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4653" status="C++26">
+<title>`std::optional` comparisons: constrain even harder</title>
+<section><sref ref="[optional.comp.with.t]"/></section>
+<submitter>Tomasz Kamiński</submitter>
+<date>9 Dec 2024</date>
+<priority>1</priority>
+
+<discussion>
+<p>
+<paper num="p1614r2"/> replaced the <tt>(const optional&lt;T&gt;, nullopt_t)</tt>
+overloads with both orders of arguments for all relation operators with two
+overloads that are automatically rewritten by the language:</p>
+<pre>
+template&lt;class T&gt;
+  constexpr bool operator==(const optional&lt;T&gt;&amp; x, nullopt_t);
+template&lt;class T&gt;
+  constexpr bool operator&lt;=&gt;(const optional&lt;T&gt;&amp; x, nullopt_t);
+</pre>
+
+<p>This combined with many later fixes to the overload resolution, has
+changed the result of comparision of <code>optional&lt;NullopCmp&gt;</code>
+and <code>nullopt_t</code>, for example:</p>
+<pre>
+struct NullOptEq {
+  friend bool operator==(NullOptEq, std::nullopt_t)
+  { return true; }
+  friend std::strong_ordering operator&lt;=&gt;(NullOptEq, std::nullopt_t)
+  { return std::strong_ordering::equal; }
+};
+
+std::optional&lt;NullOptEq&gt; full{std::in_place};
+full == std::nullopt; // false
+std::nullopt = true; // true
+</pre>
+
+<p>As <code>NullOptEq{} == nullptr</code> is well formed, the above considers
+as candidates the specializations emitted from:</p>
+<pre>
+  template&lt;class T&gt; // with T = NullOptEq
+    constexpr bool operator==(const optional&lt;T&gt;&amp;, nullopt_t); // #1
+  template&lt;class T, class U&gt; // with T = NullOptEq, U = nullopt
+    constexpr bool operator==(const optional&lt;T&gt;&amp;, const U&amp;); // #2
+  template&lt;class T, class U&gt; // with T = NullOptEq, U = nullopt
+    constexpr bool operator==(const T&amp; const optional&lt;U&gt;&amp;);  // #3
+</pre>
+
+<p>For <code>full == std::nullopt</code> candidate `#1` is selected as more
+specialized than `#2`. For <code>std::nullopt = true</code> we are considered
+a reversed candidate from `#1` and candidate `#3`. In this the partial ordering
+does not order these candidates, so non-reversed #3 wins in tie-break.
+[ Note: my reading of stadnard and GCC behavior matches above, clang selects
+same candidate in both cases: <a href="https://godbolt.org/z/8WGYTqcoj">live link</a>.]
+</p>
+
+<p>The LWG <iref ref="4497"/> expanded above problem to any type <code>X</code> that
+can be converted to <code>nullptr_t</code> (have conversion operator or is derived
+from it), as <code>X{} == nullopt</code> can use <code>(nullopt_t, nullopt_t)</code>
+candidate via above conversion. The LWG <iref ref="4612"/> limits impact to only
+types derived from <code>nullptr_t</code>, by operator hidden friend.</p>
+
+<p>The proposed resolution follows LWG <iref ref="4072"/> approach and constrains
+heterogeneous overloads when non-optional argument is <code>nullptr</code>,
+removing them from candiate set.</p>
+
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5050"/>.
+</p>
+
+<ol>
+<li><p>Modify <sref ref="[optional.comp.with.t]"/> as indicated:</p>
+
+<blockquote>
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator==(const optional&lt;T&gt;&amp; x, const U&amp; v);
+</code></pre>
+<p>-1-
+<em>Constraints</em>:
+`U` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>*x == v</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator==(const T&amp; v, const optional&lt;U&gt;&amp; x);
+</code></pre>
+<p>-3-
+<em>Constraints</em>:
+`T` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>v == *x</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator!=(const optional&lt;T&gt;&amp; x, const U&amp; v);
+</code></pre>
+<p>-5-
+<em>Constraints</em>:
+`U` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>*x != v</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator!=(const T&amp; v, const optional&lt;U&gt;&amp; x);
+</code></pre>
+<p>-7-
+<em>Constraints</em>:
+`T` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>v != *x</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator&lt;(const optional&lt;T&gt;&amp; x, const U&amp; v);
+</code></pre>
+<p>-9-
+<em>Constraints</em>:
+`U` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>*x &lt; v</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator&lt;(const T&amp; v, const optional&lt;U&gt;&amp; x);
+</code></pre>
+<p>-11-
+<em>Constraints</em>:
+`T` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>v &lt; *x</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator&gt;(const optional&lt;T&gt;&amp; x, const U&amp; v);
+</code></pre>
+<p>-13-
+<em>Constraints</em>:
+`U` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>*x &gt; v</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator&gt;(const T&amp; v, const optional&lt;U&gt;&amp; x);
+</code></pre>
+<p>-15-
+<em>Constraints</em>:
+`T` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>v &gt; *x</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator&lt;=(const optional&lt;T&gt;&amp; x, const U&amp; v);
+</code></pre>
+<p>-17-
+<em>Constraints</em>:
+`U` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>*x &lt;= v</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator&lt;=(const T&amp; v, const optional&lt;U&gt;&amp; x);
+</code></pre>
+<p>-19-
+<em>Constraints</em>:
+`T` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>v &lt;= *x</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator&gt;=(const optional&lt;T&gt;&amp; x, const U&amp; v);
+</code></pre>
+<p>-21-
+<em>Constraints</em>:
+`U` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+and its result is convertible to `bool`.
+</p>
+
+<pre><code>
+template&lt;class T, class U&gt; constexpr bool operator&gt;=(const T&amp; v, const optional&lt;U&gt;&amp; x);
+</code></pre>
+<p>-23-
+<em>Constraints</em>:
+`T` is <del>not</del><ins>neither `nullptr_t` nor</ins> a specialization of `optional`.
+The expression <code>v &gt;= *x</code> is well-formed
+and its result is convertible to `bool`.
+</p>
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
