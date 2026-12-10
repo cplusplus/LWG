@@ -47,7 +47,7 @@ as candidates the specializations emitted from:</p>
     constexpr bool operator==(const T&amp; const optional&lt;U&gt;&amp;);  // #3
 </pre>
 
-<p>For <code>full == std::nullopt</code> candiate `#1` is selected as more
+<p>For <code>full == std::nullopt</code> candidate `#1` is selected as more
 specialized than `#2`. For <code>std::nullopt = true</code> we are considered
 a reversed candidate from `#1` and candiate `#3`. In this the partial ordering
 does not order this candidates, so non-reversed #3 wins in tie-break.
