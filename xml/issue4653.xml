@@ -52,7 +52,7 @@ specialized than `#2`. For <code>std::nullopt = true</code> we are considered
 a reversed candidate from `#1` and candidate `#3`. In this the partial ordering
 does not order these candidates, so non-reversed #3 wins in tie-break.
 [ Note: my reading of stadnard and GCC behavior matches above, clang selects
-same candiate in both case: <a href="https://godbolt.org/z/8WGYTqcoj">live link</a>.]
+same candidate in both cases: <a href="https://godbolt.org/z/8WGYTqcoj">live link</a>.]
 </p>
 
 <p>The LWG <iref ref="4497"/> expanded above problem to any type <code>X</code> that
