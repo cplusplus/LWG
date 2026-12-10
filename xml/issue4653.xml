@@ -49,7 +49,7 @@ as candidates the specializations emitted from:</p>
 
 <p>For <code>full == std::nullopt</code> candidate `#1` is selected as more
 specialized than `#2`. For <code>std::nullopt = true</code> we are considered
-a reversed candidate from `#1` and candiate `#3`. In this the partial ordering
+a reversed candidate from `#1` and candidate `#3`. In this the partial ordering
 does not order this candidates, so non-reversed #3 wins in tie-break.
 [ Note: my reading of stadnard and GCC behavior matches above, clang selects
 same candiate in both case: <a href="https://godbolt.org/z/8WGYTqcoj">live link</a>.]
