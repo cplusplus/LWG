@@ -36,8 +36,8 @@ full == std::nullopt; // false
 std::nullopt = true; // true
 </pre>
 
-<p>As <code>NullOptEq{} == nullptr</code> is well formed, the above consider
-as candidates specializations emmitted from:</p>
+<p>As <code>NullOptEq{} == nullptr</code> is well formed, the above considers
+as candidates the specializations emitted from:</p>
 <pre>
   template&lt;class T&gt; // with T = NullOptEq
     constexpr bool operator==(const optional&lt;T&gt;&amp;, nullopt_t); // #1
