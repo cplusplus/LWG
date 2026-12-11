@@ -18,9 +18,8 @@ as such a conversion could potentially be ill-formed.
 <p/>
 We could also require explicit conversion via `convertible_to`, but this does not seem to offer any particular value.
 </p>
-</discussion>
 
-<resolution>
+<superseded>
 <p>
 This wording is relative to the working draft SNAPSHOT obtained from
 <a href="https://github.com/cplusplus/draft/actions/runs/47211814360/artifacts/15777089850">[2026-11 LWG Motion 5] P3411R7 any_view</a>.
@@ -53,6 +52,49 @@ friend constexpr RValueRef iter_move(const <i>iterator</i>&amp; iter);
 -40- <i>Returns</i>: <tt><del>static_cast&lt;RValueRef&gt;(</del>ranges::iter_move(it)<del>)</del></tt>, where `it` is 
 an lvalue designating the target iterator object of `iter`.
 </p>
+</blockquote>
+
+</blockquote>
+</li>
+</ol>
+
+</superseded>
+
+<note>2026-12-10; Hewill provides improved wording upon reflector discussion</note>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to the working draft SNAPSHOT obtained from
+<a href="https://github.com/cplusplus/draft/actions/runs/47211814360/artifacts/15777089850">[2026-11 LWG Motion 5] P3411R7 any_view</a>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[range.any.ctor]"/> as indicated:</p>
+
+<blockquote>
+<pre>
+template&lt;class Rng&gt; constexpr any_view(Rng&amp;&amp; rng);
+</pre>
+<blockquote>
+<p>
+-2- <i>Constraints</i>:
+</p>
+<ol style="list-style-type: none">
+<li><p>
+[&hellip;]
+</p></li>
+<li><p> 
+(2.3) &mdash; <tt><del>is_convertible_v</del><ins>convertible_to</ins>&lt;range_reference_t&lt;Rng&gt;, Ref&gt;</tt> is `true`,
+</p></li>
+<li><p>
+(2.4) &mdash; <tt><del>is_convertible_v</del><ins>convertible_to</ins>&lt;range_rvalue_reference_t&lt;Rng&gt;, RValueRef&gt;</tt> is `true`,
+</p></li>
+<li><p>
+[&hellip;]
+</p></li>
+</ol>
 </blockquote>
 
 </blockquote>
