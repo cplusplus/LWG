@@ -1,0 +1,56 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4657" status="New">
+<title>Possibly unintended requirement for schedule senders to implement `get_completion_scheduler` fallback logic</title>
+<section><sref ref="[exec.sched]"/></section>
+<submitter>Brian Bi</submitter>
+<date>7 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+<sref ref="[exec.sched]"/>/6 imposes the following "consistency requirement" between 
+schedulers and the senders they produce:
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+Likewise, the following expressions are either both ill-formed, or both well-formed with the same type and value:
+</p>
+<pre>
+get_completion_scheduler&lt;T&gt;(sch, envs...)
+get_completion_scheduler&lt;T&gt;(get_env(schedule(sch)), envs...)
+</pre>
+</blockquote>
+<p>
+However, `get_completion_scheduler` itself behaves differently depending on whether its first argument 
+is a scheduler. It contains the following fallback in <sref ref="[exec.get.compl.sched]"/>/5:
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+For a subexpression `q` and pack `envs`, the expression 
+<tt>get_completion_scheduler&lt;<i>completion-fn-tag</i>&gt;(q, envs...)</tt> 
+is ill-formed if [&hellip;]. Otherwise, the expression is expression-equivalent to: [&hellip;] 
+Otherwise, `auto(q)` if the type of `q` satisfies `scheduler` and `envs` is not an 
+empty pack, except that `envs...` is evaluated.
+</p>
+</blockquote>
+<p>
+Suppose a scheduler produces a sender whose value and stopped completion schedulers are that 
+scheduler (e.g. <tt><i>run-loop-scheduler</i></tt>). How would we implement such a scheduler? 
+As this scheduler is associated with a concrete execution resource, one would expect that it 
+doesn't itself need to provide a `query` method accepting a `get_completion_scheduler_t` type. 
+But the consistency requirement and the fallback together imply the following: querying the 
+scheduler for its error completion scheduler will succeed if and only if the environment is 
+non-empty. Therefore, the sender's attributes need to be provided with a method similar to 
+<tt>query(get_completion_scheduler_t&lt;set_error_t&gt;, auto&amp;&amp;) const</tt>, 
+which ignores the environment and returns a copy of the scheduler. This bizarre "feature" 
+does not appear to be implemented in stdexec, and the fact that the wording requires it to 
+exist seems unintentional.
+</p>
+</discussion>
+
+<resolution>
+</resolution>
+
+</issue>
