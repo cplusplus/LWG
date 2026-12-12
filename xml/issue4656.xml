@@ -1,0 +1,65 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4656" status="New">
+<title>`as_awaitable` checks <tt><i>single-sender-value-type</i></tt> before applying await completion adaptor</title>
+<section><sref ref="[exec.as.awaitable]"/></section>
+<submitter>Brian Bi</submitter>
+<date>7 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+<paper num="P3941R4"/>, adopted in Croydon, changed the specification of `as_awaitable`. The only rationale 
+the paper provided for touching `as_awaitable` was as follows: 
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+use `transform_sender` in `as_awaitable` to locate possible customization of nested senders
+</p>
+</blockquote>
+<p>
+However, the changes go beyond simply inserting `transform_sender` in the appropriate places. The old bullet 
+<sref ref="[exec.as.awaitable]"/>/7.3 read:
+</p>
+<blockquote>
+<p>
+Otherwise, <tt><i>sender-awaitable</i>{<i>adapted-expr</i>, p}</tt> if
+</p>
+<blockquote><pre>
+<i>has-queryable-await-completion-adaptor</i>&lt;Expr&gt;
+</pre></blockquote>
+<p>
+and
+</p>
+<blockquote><pre>
+<i>awaitable-sender</i>&lt;decltype((<i>adapted-expr</i>)), Promise&gt;
+</pre></blockquote>
+<p>
+are both satisfied, where <tt><i>adapted-expr</i></tt> is 
+<tt>get_await_completion_adaptor(get_env(expr))(expr)</tt>, except that `expr` is evaluated only once.
+</p>
+</blockquote>
+<p>
+The <tt><i>awaitable-sender</i></tt> concept requires <tt><i>single-sender-value-type</i></tt> 
+to be valid, meaning the given sender has at most one value completion signature.
+<p/>
+After <paper num="P3941R4"/> bullet 7.4 applies <tt><i>adapt-for-await-completion</i></tt> 
+to `transform_sender(expr, get_env(p))` only if 
+<tt><i>single-sender-value-type</i>&lt;Expr, env_of_t&lt;Promise&gt;&gt;</tt> is well-formed. 
+That is, the await completion adaptor can be used only if the sender has at most one value 
+completion before being adapted. This breaks the motivating use case for <paper num="P3570R2"/>, 
+which is a sender that can send either `set_value()` or `set_value(T)`, whose await completion 
+adaptor can produce a sender that has a single value completion signature, 
+<tt>set_value(std::optional&lt;T&gt;)</tt>.
+<p/>
+This issue affects bullet 7.2 as well (labelled "7.?" in <paper num="P3941R4"/>), which has 
+a possible additional issue: it is not clear why `sender_in` and <tt><i>single-sender-value-type</i></tt> 
+should even be checked at all.
+</p>
+</discussion>
+
+<resolution>
+</resolution>
+
+</issue>
