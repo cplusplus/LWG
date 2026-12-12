@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4655" status="New">
+<title><tt>any_view(Rng&amp;&amp;)</tt> misuse similar types</title>
+<section><sref ref="[range.any.class]"/></section>
+<submitter>Hewill Kang</submitter>
+<date>6 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+The Postconditions of <tt>any_view(Rng&amp;&amp;)</tt> specify that, when the source is a specialization 
+of `any_view` and `Ref` and `Ref2` are similar types, the destination reuses the source `any_view`'s 
+target view object, which, aims to mandate unwrapping optimizations for const conversion scenarios such 
+as <tt>any_view&lt;const int&gt;(any_view&lt;int&gt;&gt;(&hellip;))</tt>.
+<p/>
+However, <tt>int&amp;</tt> and <tt>const int&amp;</tt> are not similar types according to <sref ref="[conv.qual]"/>; 
+this appears to be a misuse of such a term.
+<p/>
+In addition, apart from that, the fact that `Ref2` is convertible to `Ref` does not guarantee that the 
+reference type of a source target view object is convertible to `Ref`. A contrived example would be:
+</p>
+<blockquote><pre>
+struct S 
+{
+  operator int&amp;();
+  operator const int&amp;() = delete;
+};
+
+any_view&lt;      int&gt; r(views::single(S{}));
+any_view&lt;const int&gt; a(std::move(r));    // <span style="color:red;font-weight:bolder">unreadable compiler errors if we do unwrapping optimizations</span>
+</pre></blockquote>
+</discussion>
+
+<resolution>
+</resolution>
+
+</issue>
