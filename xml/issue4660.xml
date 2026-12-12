@@ -69,6 +69,15 @@ This wording is relative to <paper num="N5054"/>.
 <ol>
 <li><p>Modify <sref ref="[ptrtag.pair.general]"/>, class template `pointer_tag_pair` synopsis, as indicated:</p>
 
+<blockquote class="note">
+<p>
+[<i>Drafting note</i>: The editors may also want to rename the template 
+parameter of the remaining guide from `Ptr` to `T`, since it names the
+pointed-to type, while `Ptr` is the pointer type everywhere else in
+subclause <sref ref="[ptrtag]"/>.]
+</p>
+</blockquote>
+
 <blockquote>
 <pre>
 namespace std {
