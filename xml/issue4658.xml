@@ -1,0 +1,55 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4658" status="New">
+<title><tt><i>receiver-type</i></tt> for `continues_on` incorrectly forwards `get_start_scheduler`</title>
+<section>
+<sref ref="[exec.continues.on]"/>
+<sref ref="[exec.let]"/>
+</section>
+<submitter>Brian Bi</submitter>
+<date>8 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+`get_start_scheduler` is a forwardable query, so <tt><i>receiver-type</i></tt> in 
+<sref ref="[exec.continues.on]"/>/9, which is the receiver connected to the schedule 
+sender, exposes the downstream receiver's start scheduler. However, in general, 
+the schedule sender starts on the scheduler that the child sender completes on.
+<p/>
+I see three options to fix this. Option 1 does not preclude options 2 and 3 as future work. 
+I believe option 2 also doesn't preclude option 3.
+</p>
+<ol>
+<li><p>
+Unconditionally disable the `get_start_scheduler query` in <tt><i>receiver-type</i></tt>'s environment.
+</p></li>
+<li><p>
+Support `get_start_scheduler` only if every completion CPO advertised by the child sender has a 
+corresponding completion scheduler, and all such completion schedulers agree in type. Delay 
+connecting the schedule sender to <tt><i>receiver-type</i></tt> until the child sender completes, 
+and make a copy of the child sender's completion scheduler for the completion CPO that it actually 
+executed so that it can be returned by <tt><i>receiver-type</i></tt>'s environment.
+</p></li>
+<li><p>
+Delay connecting the schedule sender as in option 2, and make <tt><i>receiver-type</i></tt> 
+templated on the completion CPO, so that the type of the receiver isn't known until the child 
+sender completes. This receiver can then advertise its start scheduler based on the appropriate 
+completion scheduler of the child sender, even if not all of the child sender's completion 
+schedulers have the same type.
+</p></li>
+</ol>
+<p>
+A similar issue exists in <sref ref="[exec.let]"/> when <tt><i>let-env</i></tt> doesn't provide 
+a start scheduler (bullets 2.2 and 2.3); the downstream receiver handles the `get_start_scheduler` 
+query, providing a potentially misleading answer to the question of where the sender returned from 
+the callable starts. Here, option 1 is the correct fix, since the fallback to bullet 2.2 or 2.3 
+implies that it's already known that the child sender has no relevant completion scheduler.
+</p>
+</discussion>
+
+<resolution>
+</resolution>
+
+</issue>
