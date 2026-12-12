@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4659" status="New">
+<title><tt><i>inline-attrs</i></tt> should delegate to `get_start_scheduler` rather than `get_scheduler`</title>
+<section>
+<sref ref="[exec.snd.expos]"/>
+</section>
+<submitter>Brian Bi</submitter>
+<date>9 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+<paper num="P3941"/>, which introduced the `get_start_scheduler` query, forgot to update <tt><i>inline-attrs</i></tt> 
+accordingly in <sref ref="[exec.snd.expos]"/>/60, to indicate that the completion scheduler of an `inline_scheduler` 
+sender is the scheduler on which the corresponding operation starts.
+</p>
+</discussion>
+
+<resolution>
+</resolution>
+
+</issue>
