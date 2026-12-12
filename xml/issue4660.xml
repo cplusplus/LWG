@@ -1,0 +1,90 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4660" status="New">
+<title>`pointer_tag_pair` deduction guides cannot deduce anything</title>
+<section>
+<sref ref="[ptrtag.pair.general]"/>
+</section>
+<submitter>Sergey Zubkov</submitter>
+<date>11 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+<paper num="P3125R6"/> added these deduction guides to the synopsis of
+pointer_tag_pair in <sref ref="[ptrtag.pair.general]"/> (they are the same in the
+paper and in <paper num="N5054"/>):
+</p>
+<blockquote><pre>
+template&lt;class Ptr&gt;
+  pointer_tag_pair(Ptr*)
+    -&gt; pointer_tag_pair&lt;Ptr*&gt;;
+template&lt;class Ptr, class TagT&gt;
+  pointer_tag_pair(Ptr*, TagT tag)
+    -&gt; pointer_tag_pair&lt;Ptr*, <i>bits-available</i>&lt;<i>element-of</i>&lt;Ptr&gt;&gt;, TagT&gt;;
+</pre></blockquote>
+<p>
+Neither of them works.
+<p/>
+The first guide deduces <tt>pointer_tag_pair&lt;Ptr*&gt;</tt> from a single pointer,
+but `pointer_tag_pair` has no constructor that takes a single pointer
+(only the default constructor and the constructors taking a pointer, or
+`nullptr`, and a tag). So "<tt>std::pointer_tag_pair p(&amp;x);a</tt>" deduces
+<tt>std::pointer_tag_pair&lt;int*&gt;</tt> and then fails to find a constructor.
+<p/>
+In the second guide, `Ptr` is the pointed-to type, not the pointer type,
+but <tt><i>element-of</i>&lt;Ptr&gt;</tt> is <tt>pointer_traits&lt;Ptr&gt;::element_type</tt>, 
+which is meant to be applied to a pointer type. For 
+<p/>
+"<tt>int x; std::pointer_tag_pair p(&amp;x, 1u);</tt>", 
+<p/>
+`Ptr` is `int` and <tt>pointer_traits&lt;int&gt;</tt> has no 
+`element_type` member, so the guide is not viable. Since the
+implicit guide from the constructor cannot deduce `Ptr` either, the
+declaration is ill-formed. (For a class type `Ptr` that happens to have a
+member `element_type`, the guide would compute the number of bits from
+the wrong type.)
+<p/>
+The intent is evidently that the number of bits is the one made
+available by the alignment of the pointed-to type, the same as the
+default template argument of `pointer_tag_pair`, which is 
+<tt><i>bits-available</i>&lt;<i>element-of</i>&lt;Ptr&gt;&gt;</tt> 
+where `Ptr` is the pointer type.
+<p/>
+Both points were confirmed with GCC 16.2 and Clang trunk against a
+straightforward implementation of the synopsis: with the guides as
+specified, "<tt>std::pointer_tag_pair p(&amp;x, 1u);</tt>" is rejected 
+("no viable constructor or deduction guide"), and with the proposed 
+resolution it deduces <tt>std::pointer_tag_pair&lt;int*,
+std::pointer_bits_available(alignof(int)), unsigned&gt;</tt>.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5054"/>.
+</p>
+
+<ol>
+<li><p>Modify <sref ref="[ptrtag.pair.general]"/>, class template `pointer_tag_pair` synopsis, as indicated:</p>
+
+<blockquote>
+<pre>
+namespace std {
+  [&hellip;]
+  
+  <del>template&lt;class Ptr&gt;
+    pointer_tag_pair(Ptr*)
+      -&gt; pointer_tag_pair&lt;Ptr*&gt;;</del>
+  template&lt;class Ptr, class TagT&gt;
+    pointer_tag_pair(Ptr*, TagT tag)
+    -&gt; pointer_tag_pair&lt;Ptr*, <i>bits-available</i>&lt;<del><i>element-of</i>&lt;Ptr&gt;</del><ins>Ptr</ins>&gt;, TagT&gt;;  
+}
+</pre>
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
