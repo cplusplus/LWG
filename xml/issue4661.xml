@@ -1,0 +1,114 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4661" status="New">
+<title>It is unclear which thread evaluates `get_stop_token()` in `jthread`'s constructor</title>
+<section>
+<sref ref="[thread.jthread.cons]"/>
+</section>
+<submitter>Giuseppe D'Angelo</submitter>
+<date>12 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+<sref ref="[thread.jthread.cons]"/> p6 specifies that the new thread of execution executes
+</p>
+<blockquote><pre>
+invoke(auto(std::forward&lt;F&gt;(f)), get_stop_token(),
+       auto(std::forward&lt;FArgs&gt;(fargs))...)
+</pre></blockquote>
+<p>
+if that expression is well-formed, "with the values produced by `auto`
+being materialized in the constructing thread".
+<p/>
+The call to `get_stop_token()` is not covered by the latter sentence,
+and does not seem to be any general provision that would apply to it.
+Read literally, it is therefore evaluated by the new thread, on the
+`jthread` object under construction. By the time that happens, the
+constructor may have completed, and the object may have been moved from
+or destroyed:
+</p>
+<blockquote><pre>
+void work(std::stop_token token);
+
+std::jthread t(work);
+std::jthread t2 = std::move(t);
+</pre></blockquote>
+<p>
+The <i>Synchronization</i> element does not seem to help here. It says that
+"the completion of the constructor synchronizes with the beginning of
+the invocation of the copy of `f`", but it does not order the evaluation
+of `get_stop_token()` in the new thread before anything that the
+constructing thread does after the constructor completes. With this
+reading there would be a data race between the new thread, which reads
+`t.ssource`, and the move constructor, which modifies it. Also, `work`
+could receive a `stop_token` without a stop state, and never be notified
+of a stop request made through `t2`.
+<p/>
+The code above is perfectly reasonable and it is surely meant to work.
+<p/>
+libstdc++, libc++ and MS-STL all obtain the stop token in the
+<em>constructing thread</em>, and pass it to the new thread together with the
+copies of the other arguments.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5054"/>.
+</p>
+
+<ol>
+<li><p>Modify <sref ref="[thread.jthread.cons]"/> as indicated:</p>
+
+<blockquote>
+<pre>
+template&lt;class... Args&gt; explicit jthread(Args&amp;&amp;... args);
+</pre>
+<blockquote>
+<p>
+-3- <i>Constraints</i>:
+<p/>
+[&hellip;]
+<p/>
+-6- <i>Effects</i>: Initializes <tt><i>ssource</i></tt>. The new thread of execution executes
+</p>
+<blockquote><pre>
+invoke(auto(std::forward&lt;F&gt;(f)), get_stop_token(), // <i>for invoke, see <sref ref="[func.invoke]"/></i>
+       auto(std::forward&lt;FArgs&gt;(fargs))...)
+</pre></blockquote>
+<p>
+if that expression is well-formed, otherwise
+</p>
+<blockquote><pre>
+invoke(auto(std::forward&lt;F&gt;(f)), auto(std::forward&lt;FArgs&gt;(fargs))...)
+</pre></blockquote>
+<p>
+with the values produced by `auto` <ins>and `get_stop_token()`</ins> being materialized 
+(<sref ref="[conv.rval]"/>) in the constructing thread. Any return value from this 
+invocation is ignored.
+<p/>
+[<i>Note 1</i>: This implies that any exceptions not thrown from the invocation of 
+the copy of `f` will be thrown in the constructing thread, not the new thread. &mdash; <i>end note</i>]
+<p/>
+If the `invoke` expression exits via an exception, `terminate` is called.
+<p/>
+[<i>Note 2</i>: The parameters `attrs...` can affect the behavior of the new thread 
+(<sref ref="[thread.attributes]"/>). &mdash; <i>end note</i>]
+<p/>
+-7- <i>Synchronization</i>: The completion of the invocation of the constructor synchronizes 
+with the beginning of the invocation of the copy of `f`.
+<p/>
+-8- <i>Postconditions</i>: `get_id() != id()` is `true` and <tt><i>ssource</i>.stop_possible()</tt> 
+is `true` and `*this` represents the newly started thread.
+<p/>
+[&hellip;]
+</p>
+</blockquote>
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
