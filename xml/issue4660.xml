@@ -30,7 +30,7 @@ Neither of them works.
 The first guide deduces <tt>pointer_tag_pair&lt;Ptr*&gt;</tt> from a single pointer,
 but `pointer_tag_pair` has no constructor that takes a single pointer
 (only the default constructor and the constructors taking a pointer, or
-`nullptr`, and a tag). So "<tt>std::pointer_tag_pair p(&amp;x);a</tt>" deduces
+`nullptr`, and a tag). So "<tt>std::pointer_tag_pair p(&amp;x);</tt>" deduces
 <tt>std::pointer_tag_pair&lt;int*&gt;</tt> and then fails to find a constructor.
 <p/>
 In the second guide, `Ptr` is the pointed-to type, not the pointer type,
