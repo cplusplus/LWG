@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4662" status="New">
+<title>Possibly bogus "possibly const" in the constraints of `std::filesystem::path`-related functions</title>
+<section>
+<sref ref="[fs.path.req]"/>
+</section>
+<submitter>Jiang An</submitter>
+<date>14 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+Currently, <sref ref="[fs.path.req]"/> bullet 2.2 (initially added by the resolution of LWG <iref ref="2711"/>) reads:
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+the <i>qualified-id</i> <tt>iterator_traits&lt;decay_t&lt;Source&gt;&gt;::value_type</tt> is 
+valid and denotes a possibly const encoded character type (<sref ref="[temp.deduct]"/>).
+</p>
+</blockquote>
+<p>
+The "possibly const" part seems to be bogus, because most parts of the standard wording expect 
+the `value_type` of an input (or stronger) iterator type is a cv-unqualified object type.
+<p/>
+Currently there's implementation divergence. libc++ ignores the const as required by the current 
+specification, while libstdc++ and MSVC STL don't do so and reject the following example 
+(<a href="https://godbolt.org/z/rYeYxTE67">https://godbolt.org/z/rYeYxTE67</a>).
+</p>
+<blockquote><pre>
+#include &lt;cstddef&gt;
+#include &lt;filesystem&gt;
+#include &lt;iterator&gt;
+
+struct WeirdIterator 
+{
+  using value_type = const char; // note the const
+  using pointer = const char;
+  using reference = const char&amp;;
+  using iterator_category = std::input_iterator_tag;
+  using difference_type = std::ptrdiff_t;
+
+  const char&amp; operator() const;
+  WeirdIterator&amp; operator++();
+  WeirdIterator operator++(int);
+};
+
+template &lt;&gt;
+struct std::iterator_traits&lt;WeirdIterator&gt; 
+{
+  using value_type = const char; // note the const
+  using pointer = const char;
+  using reference = const char&amp;;
+  using iterator_category = std::input_iterator_tag;
+  using difference_type = std::ptrdiff_t;
+};
+
+void test(WeirdIterator it) 
+{
+  [[maybe_unused]] std::filesystem::path p{it};
+}
+</pre></blockquote>
+<p>
+Perhaps we should drop "possibly const" part, which also possibly discourages 
+writing weird types with const `value_type`, and stops LWG/LEWG members and 
+implementors considering such (mis)design.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5054"/>.
+</p>
+
+<ol>
+<li><p>Modify <sref ref="[fs.path.req]"/> as indicated:</p>
+
+<blockquote>
+<p>
+--2 Functions taking template parameters named `Source` shall not participate in overload resolution unless
+Source denotes a type other than `path`, and either
+</p>
+<ol style="list-style-type: none">
+<li><p>
+[&hellip;]
+</p></li>
+<li><p>
+(2.1) &mdash; `Source` is a specialization of `basic_string` or `basic_string_view`, or
+</p></li>
+<li><p>
+(2.2) &mdash; the <i>qualified-id</i> <tt>iterator_traits&lt;decay_t&lt;Source&gt;&gt;::value_type</tt> 
+is valid and denotes <del>a possibly const</del><ins>an</ins> encoded character type (<sref ref="[temp.deduct]"/>).
+</p></li>
+</ol>
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
