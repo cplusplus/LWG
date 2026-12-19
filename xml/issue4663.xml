@@ -1,0 +1,134 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4663" status="New">
+<title>`task`'s stop source requirements cannot be satisfied for an unstoppable receiver</title>
+<section>
+<sref ref="[task.state]"/>
+</section>
+<submitter>Kangjia Gao</submitter>
+<date>14 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+<sref ref="[task.state]"/> p7 says:
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+-7- <i>Effects:</i> [&hellip;] Otherwise, if <tt><i>source</i>.has_value()</tt> is 
+`false`, initializes the contained value of <tt><i>source</i></tt> such that
+</p>
+<ol style="list-style-type: none">
+<li><p>
+(7.1) &mdash; <tt><i>source</i>-&gt;stop_requested()</tt> returns <tt>get_stop_token(get_env(<i>rcvr</i>))-&gt;stop_requested()</tt>; and
+</p></li>
+<li><p>
+(7.2) &mdash; <tt><i>source</i>-&gt;stop_possible()</tt> returns <tt>get_stop_token(get_env(<i>rcvr</i>))-&gt;stop_possible()</tt>.
+</p></li>
+</ol>
+</blockquote>
+<p>
+(7.2) cannot be satisfied in the default configuration when the receiver's stop token reports 
+`stop_possible() == false`:
+</p>
+<blockquote><pre>
+std::execution::task&lt;void&gt; f() 
+{
+  (void) co_await std::execution::read_env(std::get_stop_token);
+}
+
+std::this_thread::sync_wait(f());
+</pre></blockquote>
+<p>
+The receiver of `sync_wait` returns a <tt><i>sync-wait-env</i></tt> from `get_env`,
+and <tt><i>sync-wait-env</i></tt> (<sref ref="[exec.sync.wait]"/> p2) has no `query` 
+member for `get_stop_token_t`, so <tt>get_stop_token(get_env(<i>rcvr</i>))</tt> is
+expression-equivalent to `never_stop_token{}` (<sref ref="[exec.get.stop.token]"/>
+p2.2). <sref ref="[task.class]"/> bullet (2.3) says "`stop_source_type` is
+`Environment::stop_source_type` if that <i>qualified-id</i> is valid and
+denotes a type, `inplace_stop_source` otherwise", and
+<sref ref="[stopsource.inplace.general]"/> declares `static constexpr bool
+stop_possible() noexcept { return true; }`.
+<p/>
+In <paper num="P3552R3"/>, <sref ref="[task.state]"/> p4.5 required that
+"`prom.token.stop_possible()` returns `st.stop_possible()`", which a
+default-constructed `inplace_stop_token` satisfied. LWG <iref ref="4347"/> 
+replaced this with the current p7 so that the stop source "is only created when
+accessed"; its discussion does not indicate that the change in what
+`stop_possible()` can report was intended. In stdexec, the token read
+in `f` reports `stop_possible() == true` although no stop request can
+ever be made, and code that depends on `stop_possible()` being
+`false`, such as its `task_scheduler`, loses that information.
+<p/>
+The proposed resolution returns a default-constructed token when the
+receiver's token reports `stop_possible() == false` (this includes
+`never_stop_token` and a default-constructed `stop_token`) and
+`stop_token_type` is `inplace_stop_token` or `stop_token`. Otherwise
+it forwards stop requests through a stop callback, which also
+specifies that later stop requests reach `source`. By
+<sref ref="[stoptoken.concepts]"/> p7.1, "Any evaluation of `u.stop_possible()` or
+`u.stop_requested()` that happens after `SP` is `false`", so once a
+query has returned `stop_token_type()`, no later query initializes
+`source`.
+<p/>
+Implementation experience: 
+<a href="https://github.com/kkkzbh/stdexec/commit/c736bc4384caa65871431552e3ad2e126ed46bb1">
+a modification of stdexec</a>,
+where a task run with `sync_wait` or below `unstoppable` reports
+`stop_possible() == false` and the existing tests pass.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5070"/>.
+</p>
+
+<ol>
+<li><p>Modify <sref ref="[task.state]"/> as indicated:</p>
+
+<blockquote>
+<pre>
+stop_token_type <i>get-stop-token</i>(); // <i>exposition only</i>
+</pre>
+<blockquote>
+<p>
+-7- <i>Effects</i>: <ins>Let `st` be <tt>get_stop_token(get_env(<i>rcvr</i>))</tt>.</ins> 
+If <tt>same_as&lt;<del>decltype(declval&lt;stop_source_type&gt;().get_token())</del><ins>stop_token_type</ins>, 
+<del>decltype(get_stop_token(get_env(<i>rcvr</i>)))</del><ins>stop_token_of_t&lt;env_of_t&lt;Rcvr&gt;&gt;</ins>&gt;</tt> 
+is `true`, returns <del><tt>get_stop_token(get_env(<i>rcvr</i>))</tt></del><ins>`st`</ins>. 
+Otherwise, if <tt><i>source</i>.has_value()</tt> is `false` <ins>and either `st.stop_possible()` is `true` or 
+`stop_token_type` is neither `inplace_stop_token` nor `stop_token`</ins>, initializes the contained 
+value of <tt><i>source</i></tt> such that
+</p>
+<ol style="list-style-type: none">
+<li><p>
+(7.1) &mdash; <tt><i>source</i>-&gt;stop_requested()</tt> returns 
+<del><tt>get_stop_token(get_env(<i>rcvr</i>))-&gt;stop_requested()</tt></del><ins>`false`</ins>; 
+and
+</p></li>
+<li><p>
+(7.2) &mdash; <tt><i>source</i>-&gt;stop_possible()</tt> returns 
+<del><tt>get_stop_token(get_env(<i>rcvr</i>))-&gt;stop_possible()</tt></del><ins>`true`</ins><del>.</del><ins>,</ins>
+</p></li>
+</ol>
+<p>
+<ins>and then executes a stoppable callback registration (<sref ref="[stoptoken.concepts]"/>)
+ with `st` for a callback whose invocation evaluates <tt><i>source</i>-&gt;request_stop()</tt>.</ins> 
+ Finally, <ins>if <tt><i>source</i>.has_value()</tt> is `true`,</ins> returns 
+ <tt><i>source</i>-&gt;get_token()</tt><ins>; otherwise, returns `stop_token_type()`</ins>.
+<p/>
+<ins>-?- <i>Remarks</i>: If an invocation of <tt><i>get-stop-token</i>()</tt> executes a stoppable 
+callback registration, the corresponding stoppable callback deregistration 
+(<sref ref="[stoptoken.concepts]"/>) is executed after the coroutine referred to by 
+<tt><i>handle</i></tt> is suspended for the last time and before the completion operation of the 
+asynchronous operation associated with `*this` (<sref ref="[exec.async.ops]"/>) begins executing.</ins>
+</p>
+</blockquote>
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
