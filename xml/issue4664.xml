@@ -1,0 +1,126 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4664" status="New">
+<title>`is_string_literal` should be stricter in what it accepts</title>
+<section>
+<sref ref="[meta.string.literal]"/>
+</section>
+<submitter>Barry Revzin</submitter>
+<date>14 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+Consider the following example, demonstrating a potential implementation of `reflect_constant_string`:
+</p>
+<blockquote><pre>
+#include &lt;meta&gt;
+#include &lt;ranges&gt;
+
+using namespace std;
+
+namespace my {
+  template &lt;typename T, T... Vs&gt;
+  inline constexpr T __fixed_array[sizeof...(Vs)]{Vs...};
+
+  template &lt;ranges::input_range R&gt;
+  consteval auto reflect_constant_string(R&amp;&amp; r) -&gt; meta::info {
+    using T = ranges::range_value_t&lt;R&gt;;
+    static_assert(std::same_as&lt;T, char&gt; or std::same_as&lt;T, char8_t&gt;);
+
+    auto args = vector&lt;meta::info&gt;{^^ranges::range_value_t&lt;R&gt;};
+    for (auto&amp;&amp; elem : r) {
+      args.push_back(meta::reflect_constant(elem));
+    }
+
+    // if this is const, then add_null is potentially-constant, so we try to
+    // constant-initialize this, and is_string_literal(dunno_wtf_r_is) is false
+    bool CONST add_null = [&amp;]{
+      if constexpr (requires { std::is_string_literal(r); }) {
+        if (std::is_string_literal(r)) {
+          return false;
+        }
+      }
+      return true;
+    }();
+
+    if (add_null) {
+      args.push_back(meta::reflect_constant(T()));
+    }
+    return substitute(^^__fixed_array, args);
+  }
+
+}
+
+constexpr auto r = my::reflect_constant_string("hello");
+static_assert(meta::extent(type_of(r)) == 6);
+</pre></blockquote>
+<p>
+If `CONST` is defined as empty, this has the specified behavior and we get a 
+`char const[6]` out of this function. 
+<p/>
+However, if `CONST` is defined as `const`, we attempt to constant-evaluate that 
+immediately invoked lambda, and `is_string_literal(r)` actually compiles and 
+returns `false` during constant evaluation, so we get a `char const[7]` instead. 
+<p/>
+The issue is that in <sref ref="[meta.string.literal]"/>, we say that 
+`is_string_literal(p)` returns `false` if `p` points to an unspecified object. 
+Which, if we separately constant-evaluate that lambda invocation, it is an 
+unspecified object! That seems like a bad outcome. 
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5070"/>.
+</p>
+
+<ol>
+<li><p>Modify <sref ref="[meta.string.literal]"/> as indicated:</p>
+
+<blockquote class="note">
+<p>
+[<i>Drafting note:</i> That way, the initial trial constant evaluation that nobody wanted 
+fails, and the real evaluation succeeds with the desired value. This is already similar to 
+how we specify `is_within_lifetime`.]
+</p>
+</blockquote>
+
+<blockquote>
+<pre>
+consteval bool is_string_literal(const char* p);
+consteval bool is_string_literal(const wchar_t* p);
+consteval bool is_string_literal(const char8_t* p);
+consteval bool is_string_literal(const char16_t* p);
+consteval bool is_string_literal(const char32_t* p);
+</pre>
+<blockquote>
+<p>
+<ins>-?- <i>Constant When</i>: `p` does not point to, or past the end of, an 
+unspecified object (<sref ref="[expr.const.core]"/>) or a subobject thereof.</ins>
+<p/>
+-1- <i>Returns</i>:
+</p>
+<ol style="list-style-type: none">
+<li><p>
+<del>(1.1) &mdash; If `p` points to an unspecified object (<sref ref="[expr.const.core]"/>), `false`.</del>
+</p></li>
+<li><p>
+(1.2) &mdash; <del>Otherwise, if</del><ins>If</ins> `p` points to a subobject of a string literal object 
+(<sref ref="[lex.string]"/>), `true`.
+</p></li>
+<li><p>
+(1.3) &mdash; Otherwise, `false`.
+</p></li>
+</ol>
+<p>
+
+</p>
+</blockquote>
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
