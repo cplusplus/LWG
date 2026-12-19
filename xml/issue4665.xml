@@ -1,0 +1,108 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4665" status="New">
+<title>Conflicting span sizes for `layout_blas_packed::mapping`</title>
+<section>
+<sref ref="[linalg.layout.packed.overview]"/>
+</section>
+<submitter>Jielun Wu</submitter>
+<date>15 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<blockquote><pre>
+#include &lt;linalg&gt;
+#include &lt;mdspan&gt;
+#include &lt;span&gt;
+
+using E = std::extents&lt;int, 2, std::dynamic_extent&gt;;
+using M = std::linalg::layout_blas_packed&lt;
+    std::linalg::upper_triangle_t,
+    std::linalg::column_major_t&gt;::mapping&lt;E&gt;;
+M m{};
+</pre></blockquote>
+<p>
+`E` is a valid rank-two specialization of `std::extents`. 
+`M` satisfies the <i>Mandates</i> in 
+<sref ref="[linalg.layout.packed.overview]"/> p5, which permit one static
+and one dynamic extent. <sref ref="[linalg.layout.packed.overview]"/> p6 
+requires `M` to model `regular`, so `M{}` is well-formed. The 
+equal-extents precondition in <sref ref="[linalg.layout.packed.cons]"/> p1 
+applies only to <tt>mapping(const extents_type&amp;)</tt>, not to 
+`mapping()`.
+<p/>
+The defaulted constructor uses the member initializer `extents_{}`.
+The dynamic extent is therefore zero (<sref ref="[mdspan.extents.overview]"/>),
+giving `m` an empty 2 x 0 index space.
+<p/>
+Since `layout_blas_packed` is an `mdspan` layout mapping policy
+(<sref ref="[linalg.layout.packed.overview]"/> p1), its 
+<tt>mapping&lt;E&gt;</tt> must satisfy the layout mapping requirements 
+(<sref ref="[mdspan.layout.policy.reqmts]"/> p1).
+<p/>
+The draft gives conflicting requirements for `m.required_span_size()`:
+</p>
+<ul>
+<li><p>
+The formula in <sref ref="[linalg.layout.packed.obs]"/> p1 uses only the first
+`extent`, giving `2 * (2 + 1) / 2 = 3`.
+</p></li>
+<li><p>
+<sref ref="[mdspan.layout.reqmts]"/> p12 requires `0` for an empty index space.
+</p></li>
+</ul>
+<p>
+Since <sref ref="[linalg.layout.packed.overview]"/> p1 describes a square 
+matrix, I suggest allowing default construction only when the default extents
+are equal. This would reject `M m{}` but still allow `M m(E{2})`.
+The regular guarantee in p6 would then need to be conditional.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5070"/>.
+</p>
+
+<ol>
+<li><p>Modify <sref ref="[linalg.layout.packed.overview]"/> as indicated:</p>
+
+<blockquote>
+<blockquote>
+<pre>
+[&hellip;]
+template&lt;class Extents&gt;
+struct mapping {
+public:
+  using extents_type = Extents;
+  using index_type = extents_type::index_type;
+  using size_type = extents_type::size_type;
+  using rank_type = extents_type::rank_type;
+  using layout_type = layout_blas_packed;
+  
+  // <i><sref ref="[linalg.layout.packed.cons]"/>, constructors</i>
+  constexpr mapping() noexcept = default;
+  constexpr mapping(const mapping&amp;) noexcept 
+    <ins>requires (extents_type{}.extent(0) == extents_type{}.extent(1))</ins>
+    = default;
+  constexpr mapping(const extents_type&amp;) noexcept;
+  [&hellip;]
+};
+[&hellip;]
+</pre>
+</blockquote>
+<p>
+[&hellip;]
+<p/>
+-6- <tt>layout_blas_packed&lt;T, SO&gt;::mapping&lt;E&gt;</tt> is a trivially copyable 
+type that models <del>`regular`</del><ins>`copyable` and `equality_comparable`</ins> 
+for each `T`, `SO`, and `E`. <ins>If `E{}.extent(0) == E{}.extent(1)` is `true`, it 
+also models `regular`.</ins>
+</p>
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
