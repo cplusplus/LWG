@@ -1,0 +1,117 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4666" status="New">
+<title>`NoThrowForwardIterator` should require non-throwing copy construction</title>
+<section>
+<sref ref="[algorithms.requirements]"/>
+</section>
+<submitter>Giuseppe D'Angelo</submitter>
+<date>15 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+<sref ref="[algorithms.requirements]"/> bullet (4.5) says:
+</p>
+<blockquote><p>
+If an algorithm's template parameter is named `NoThrowForwardIterator`, 
+the template argument is also required to have the property that no exceptions 
+are thrown from increment, assignment, or comparison of, or indirection through, 
+valid iterators.
+</p></blockquote>
+<p>
+In particular, copy and move construction are not in the list.
+<p/>
+However, the algorithms that use this name are specified so that, if an
+exception is thrown, the objects already constructed are destroyed
+before the exception propagates (<sref ref="[specialized.algorithms.general]"/> p2).
+<p/>
+Implementations do this by copying iterators in their cleanup code,
+which runs during stack unwinding (see the references below). If one of
+these copies threw, `terminate` would be called during unwinding.
+Implementations therefore already assume that copying a
+`NoThrowForwardIterator` does not throw, but the requirements do not say so.
+<p/>
+The constrained (range) algorithms do not have this problem.
+`nothrow-forward-iterator` includes <tt><i>nothrow-sentinel-for</i>&lt;I, I&gt;</tt>, 
+which requires that no exceptions are thrown from copy construction, move
+construction, copy assignment or move assignment. This was noted in the
+discussion of LWG <iref ref="3647"/>, which removed the copy operations from
+<tt><i>nothrow-input-iterator</i></tt>.
+<p/>
+I propose that the named requirement should become aligned with
+<tt><i>nothrow-forward-iterator</i></tt>, so that it states what implementations
+already rely on.
+<p/>
+<b>References:</b>
+<p/>
+(The commits SHA refer to the latest commit at the time of this writing.)
+<p/>
+<span style="font-size: 1.25em;">libstdc++</span>
+<p/>
+libstdc++ uses `_UninitDestroyGuard` which stores a copy of the output
+iterator. Its destructor calls `std::_Destroy(_M_first, *_M_cur)`, and
+`std::_Destroy` takes both iterators by value.
+<p/>
+<a href="https://github.com/gcc-mirror/gcc/blob/c04c1bda42598907cb1e8110213378ca13824428/libstdc++-v3/include/bits/stl_uninitialized.h#L109-L132">
+https://github.com/gcc-mirror/gcc/blob/libstdc++-v3/include/bits/stl_uninitialized.h#L109-L132</a>
+<p/>
+<a href="https://github.com/gcc-mirror/gcc/blob/c04c1bda42598907cb1e8110213378ca13824428/libstdc++-v3/include/bits/stl_construct.h#L219">
+https://github.com/gcc-mirror/gcc/blob/libstdc++-v3/include/bits/stl_construct.h#L219</a>
+<p/>
+<span style="font-size: 1.25em;">libc++</span>
+<p/>
+libc++'s algorithms (e.g. `__uninitialized_copy`) use
+`__make_exception_guard([&amp;] { std::__destroy(__ofirst, __idx); })` and
+`__destroy` takes both iterators by value.
+<p/>
+<a href="https://github.com/llvm/llvm-project/blob/da63f065385c878cceee2a3c0730f1cd1b5f3004/libcxx/include/__memory/uninitialized_algorithms.h#L57-L66">
+https://github.com/llvm/llvm-project/blob/libcxx/include/__memory/uninitialized_algorithms.h#L57-L66</a>
+<p/>
+<a href="https://github.com/llvm/llvm-project/blob/da63f065385c878cceee2a3c0730f1cd1b5f3004/libcxx/include/__memory/destroy.h#L28">
+https://github.com/llvm/llvm-project/blob/libcxx/include/__memory/destroy.h#L28</a>
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5070"/>.
+</p>
+
+<ol>
+<li><p>Modify <sref ref="[algorithms.requirements]"/> as indicated:</p>
+
+<blockquote>
+<p>
+-4- Throughout this Clause, where the template parameters are not constrained, the names of template parameters
+are used to express type requirements.
+</p>
+<ol style="list-style-type: none">
+<li><p>
+[&hellip;]
+</p></li>
+<li><p>
+(4.4) &mdash; If an algorithm's template parameter is named `ForwardIterator`, 
+`ForwardIterator1`, `ForwardIterator2`, or `NoThrowForwardIterator`, the template 
+argument shall meet the <i>Cpp17ForwardIterator</i> requirements 
+(<sref ref="[forward.iterators]"/>) if it is required to be a mutable iterator, 
+or model `forward_iterator` (<sref ref="[iterator.concept.forward]"/>) otherwise.
+</p></li>
+<li><p>
+(4.5) &mdash; If an algorithm's template parameter is named `NoThrowForwardIterator`, 
+the template argument is also required to have the property that no exceptions are 
+thrown from increment, <ins>copy construction, move construction,</ins> assignment, 
+or comparison of, or indirection through, valid iterators.
+</p></li>
+<li><p>
+[&hellip;]
+</p></li>
+</ol>
+
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
