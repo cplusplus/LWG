@@ -1,0 +1,170 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4668" status="New">
+<title>`as_awaitable` no longer checks `unhandled_stopped()` for senders that can complete with `set_stopped`</title>
+<section>
+<sref ref="[exec.as.awaitable]"/>
+</section>
+<submitter>Mateusz Pusz</submitter>
+<date>16 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+Before <paper num="P3941R4"/> (Scheduler Affinity), the last sender case of `as_awaitable(expr, p)` 
+in <sref ref="[exec.as.awaitable]"/> was
+</p>
+<blockquote>
+<p>
+Otherwise, <tt><i>sender-awaitable</i>{expr, p}</tt> if <tt><i>awaitable-sender</i>&lt;Expr, Promise&gt;</tt> 
+is `true`.
+</p>
+</blockquote>
+<p>
+where the exposition-only concept was
+</p>
+<blockquote><pre>
+template&lt;class Sndr, class Promise&gt;
+  concept <i>awaitable-sender</i> =
+    <i>single-sender</i>&lt;Sndr, env_of_t&lt;Promise&gt;&gt; &amp;&amp;
+    <i>sender-to</i>&lt;Sndr, typename <i>sender-awaitable</i>&lt;Sndr, Promise&gt;::<i>awaitable-receiver</i>&gt; &amp;&amp;
+    requires (Promise&amp; p) {
+      { p.unhandled_stopped() } -&gt; convertible_to&lt;coroutine_handle&lt;&gt;&gt;;
+    };
+</pre></blockquote>
+<p>
+<paper num="P3941R4"/> replaced the condition of that bullet, which now reads (<paper num="N5070"/>, 
+<sref ref="[exec.as.awaitable]"/> bullet (7.4)):
+</p>
+<blockquote>
+<p>
+Otherwise, <tt><i>sender-awaitable</i>{<i>adapt-for-await-completion</i>(transform_sender(expr, get_env(p))), p}</tt> 
+if <tt>sender_in&lt;Expr, env_of_t&lt;Promise&gt;&gt;</tt> is `true` and 
+<tt><i>single-sender-value-type</i>&lt;Expr, env_of_t&lt;Promise&gt;&gt;</tt> is well-formed, 
+except that `p` is only evaluated once.
+</p>
+</blockquote>
+<p>
+This keeps the <tt><i>single-sender</i></tt> part of the old condition and drops the other two: 
+the <tt><i>sender-to</i></tt> check against <tt><i>awaitable-receiver</i></tt> and the requirement 
+that the promise provide `unhandled_stopped()`. <tt><i>awaitable-sender</i></tt> is still defined 
+in <sref ref="[exec.coro.util]"/>, but nothing refers to it any more 
+(<a href="https://github.com/cplusplus/draft/issues/9468">cplusplus/draft#9468</a>). The paper does 
+not discuss dropping the requirement.
+<p/>
+Dropping it changes which coroutines can await which senders. `std::execution::task` and 
+`with_awaitable_senders` both `provide unhandled_stopped()`, so they are not affected. A user-defined 
+promise type that calls `as_awaitable` from its `await_transform` and has no `unhandled_stopped()` 
+is affected in two ways:
+</p>
+<ol>
+<li><p>
+<b>A sender that can complete with set_stopped used to be rejected by the constraint, 
+and is now a hard error.</b> 
+Before, `as_awaitable` fell through to `(void(p), expr)`, so the sender was not awaitable, and a 
+requires-expression could detect that. Now the <tt><i>sender-awaitable</i></tt> bullet is selected. 
+The `set_stopped(rcvr)` operation of <tt><i>awaitable-receiver</i></tt> is specified to call 
+<tt>rcvr.<i>continuation</i>.promise().unhandled_stopped()</tt>, which does not exist. `connect` 
+does not check the receiver against the sender's completion signatures, so the program becomes 
+ill-formed only where the sender's operation state calls `set_stopped`. That is outside the 
+immediate context of `as_awaitable`.
+</p></li>
+<li><p>
+<b>A sender that cannot complete with set_stopped (for example, just(42)) used to be rejected, 
+and is now accepted.</b> 
+The old requirement was unconditional, although `unhandled_stopped()` is only needed when the 
+sender can actually complete with `set_stopped`. This change looks like an improvement.
+</p></li>
+</ol>
+<p>
+The proposed resolution keeps the improvement in point 2 and restores the check for the case 
+in point 1. It requires `unhandled_stopped()` only when `sends_stopped` is `true`.
+<p/>
+The existing conditions of the bullet are checked on `Expr`, while the awaited sender is the 
+result of <tt><i>adapt-for-await-completion</i>(transform_sender(expr, get_env(p)))</tt>, 
+whose completion signatures can differ. The proposed resolution checks `Expr` too, to stay 
+consistent with them. If LWG prefers, all three conditions could instead check the type of the 
+adapted sender.
+<p/>
+The <tt><i>sender-to</i></tt> part of the old concept is not restored. With a single value 
+completion, <tt><i>single-sender-value-type</i></tt> already covers what 
+<tt><i>awaitable-receiver</i></tt> needs for ordinary senders.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5070"/>.
+</p>
+
+<ol>
+<li><p>Modify <sref ref="[exec.as.awaitable]"/> as indicated:</p>
+
+<blockquote>
+<p>
+-1- `as_awaitable` transforms an object into one that is awaitable within a particular coroutine. 
+Subclause <sref ref="[exec.coro.util]"/> makes use of the following exposition-only entities:
+</p>
+<blockquote>
+<pre>
+namespace std::execution {
+  <del>template&lt;class Sndr, class Promise&gt;
+    concept <i>awaitable-sender</i> =
+      <i>single-sender</i>&lt;Sndr, env_of_t&lt;Promise&gt;&gt; &amp;&amp;
+      <i>sender-to</i>&lt;Sndr,
+                typename <i>sender-awaitable</i>&lt;Sndr, Promise&gt;::<i>awaitable-receiver</i>&gt; &amp;&amp; <i>// see below</i>
+      requires (Promise&amp; p) {
+        { p.unhandled_stopped() } -&gt; convertible_to&lt;coroutine_handle&lt;&gt;&gt;;
+      };</del>
+      
+  template&lt;class Sndr&gt;
+    concept <i>has-queryable-await-completion-adaptor</i> = <i>// exposition only</i>
+      sender&lt;Sndr&gt; &amp;&amp;
+      requires(Sndr&amp;&amp; sender) {
+        get_await_completion_adaptor(get_env(sender));
+      };
+      
+  template&lt;class Sndr, class Promise&gt;
+    class <i>sender-awaitable</i>; <i>// exposition only</i>
+}
+</pre>
+</blockquote>
+<p>
+[&hellip;]
+<p/>
+-7- `as_awaitable` is a customization point object. For subexpressions `expr` and `p`, 
+where `Expr` names the type `decltype((expr))` and `Promise` names the type 
+<tt>decay_t&lt;decltype((p))&gt;</tt>, `as_awaitable(expr, p)` is ill-formed if 
+`p` is not an lvalue, otherwise `as_awaitable(expr, p)` is expression-equivalent 
+to the expression specified below, except that the evaluations of `expr` and `p` 
+are indeterminately sequenced:
+</p>
+<ol style="list-style-type: none">
+<li><p>
+[&hellip;]
+</p></li>
+<li><p>
+(7.4) &mdash; Otherwise,
+</p>
+<blockquote><pre>
+<i>sender-awaitable</i>{<i>adapt-for-await-completion</i>(transform_sender(expr, get_env(p))), p}
+</pre></blockquote>
+<p>
+if <tt>sender_in&lt;Expr, env_of_t&lt;Promise&gt;&gt;</tt> is `true` <del>and</del>
+<tt><i>single-sender-value-type</i>&lt;Expr, env_of_t&lt;Promise&gt;&gt;</tt> 
+is well-formed, <ins>and either <tt>sends_stopped&lt;Expr, env_of_t&lt;Promise&gt;&gt;</tt> 
+is `false` or `p.unhandled_stopped()` is a well-formed expression whose type models 
+<tt>convertible_to&lt;coroutine_handle&lt;&gt;&gt;</tt>,</ins> except that `p` is only 
+evaluated once.
+</p></li>
+<li><p>
+[&hellip;]
+</p></li>
+</ol>
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
