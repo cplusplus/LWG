@@ -1,0 +1,103 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4667" status="New">
+<title><code>lazy_split_view::<i>outer-iterator</i>::value_type</code> should provide `empty()`</title>
+<section>
+<sref ref="[range.lazy.split.outer.value]"/>
+</section>
+<submitter>Hewill Kang</submitter>
+<date>15 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+When `lazy_split_view` applied to a forward range, the resulting subranges will always have a valid
+`empty()` member, as it can be synthesized from `view_interface`:
+</p>
+<blockquote><pre>
+auto list   = forward_list{1, 0, 0, 2, 0, 3, 4, 0};
+auto split  = list  | views::lazy_split(0);                                // [[1], [], [2], [3, 4], []]
+auto filter = split | views::filter([](auto r) { return !r.empty(); });    // [[1], [2], [3, 4]]
+</pre></blockquote>
+<p>
+However, when applied to a pure input-range, its subranges will no longer have an `empty()` member,
+because `view_interface` requires its derived classes to be forward ranges.
+<p/>
+This seems to be an oversight; since we store the underlying input iterator within `lazy_split_view`, 
+we could simply access it to determine whether a given subrange has reached its end:
+</p>
+<blockquote><pre>
+auto stream = istringstream{"1 0 0 2 0 3 4 0"};
+auto ints   = views::istream&lt;int&gt;(stream);
+auto filter = ints | views::lazy_split(0)
+                   | views::filter([](auto r) { 
+                       return !r.empty(); 
+                     });   // <span style="color:red;font-weight:bolder">currently ill-formed: no valid empty()</span>
+</pre></blockquote>
+<p>
+And it seems worthwhile to always provide `empty()` member for the split subranges of
+`lazy_split_view`, as they may potentially be empty ranges.
+<p/>
+It is worth noting that for the pure input range specialization of `chunk_view`, it is also possible
+to provide an `empty` member for its sub-chunks; however, this is entirely pointless as they can
+never be empty ranges.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5070"/>.
+</p>
+
+<ol>
+<li><p>Modify <sref ref="[range.lazy.split.outer.value]"/>, class 
+<code>lazy_split_view::<i>outer-iterator</i>::value_type</code> synopsis, as indicated:</p>
+
+<blockquote>
+<blockquote>
+<pre>
+namespace std::ranges {
+  template&lt;input_range V, forward_range Pattern&gt;
+    requires view&lt;V&gt; &amp;&amp; view&lt;Pattern&gt; &amp;&amp;
+             indirectly_comparable&lt;iterator_t&lt;V&gt;, iterator_t&lt;Pattern&gt;, ranges::equal_to&gt; &amp;&amp;
+             (forward_range&lt;V&gt; || <i>tiny-range</i>&lt;Pattern&gt;)
+  template&lt;bool Const&gt;
+  struct lazy_split_view&lt;V, Pattern&gt;::<i>outer-iterator</i>&lt;Const&gt;::value_type
+    : view_interface&lt;value_type&gt; {
+  private:
+    <i>outer-iterator i_</i> = <i>outer-iterator</i>();               <i>// exposition only</i>
+  
+    constexpr explicit value_type(<i>outer-iterator</i> i);    <i>// exposition only</i>
+
+  public:
+    constexpr <i>inner-iterator</i>&lt;Const&gt; begin() const;
+    constexpr default_sentinel_t end() const noexcept;
+    <ins>constexpr bool empty() const;</ins>
+  };
+}
+</pre>
+</blockquote>
+[&hellip;]
+<pre>
+constexpr default_sentinel_t end() const noexcept;
+</pre>
+<blockquote>
+<p>
+-3- <i>Effects</i>: Equivalent to: `return default_sentinel;`
+</p>
+</blockquote>
+<pre>
+<ins>constexpr bool empty() const;</ins>
+</pre>
+<blockquote>
+<p>
+<ins>-?- <i>Effects</i>: Equivalent to: `return begin() == end();`</ins>
+</p>
+</blockquote>
+</blockquote>
+</li>
+</ol>
+</resolution>
+
+</issue>
