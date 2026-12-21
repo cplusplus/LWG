@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4669" status="New">
+  <title><code>task::start</code> might be unintentionally ill-formed</title>
+<section><sref ref="[task.state]"/></section>
+<submitter>Jonathan Wakely</submitter>
+<date>21 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+The <paper num="p4453r1"/> changes added a new case to the `task::start`
+<i>Effects</i>: which uses `get_start_scheduler(ev)` without checking
+whether that expression is valid. The previous wording only used that
+expression if it was valid.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="n5070"/>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[task.state]"/> as indicated:</p>
+
+<blockquote>
+<pre>void start() &amp; noexcept;</pre>
+<blockquote>
+<p>-4- <i>Effects</i>:
+Let <i>ev</i> be the object <code>get_env(<i>rcvr</i>)</code>.
+Let <i>prom</i> be the object <code><i>handle</i>.promise()</code>.
+Associates <code><i>STATE</i>(<i>prom</i>)</code>,
+<code><i>RCVR</i>(<i>prom</i>)</code>,
+and <code><i>SCHED</i>(<i>prom</i>)</code> with `*this` as follows:
+<ol style="list-style-type: none">
+<li>(4.1) &mdash; <code><i>STATE</i>(<i>prom</i>)</code> is `*this`.</li>
+<li>(4.2) &mdash; <code><i>RCVR</i>(<i>prom</i>)</code> is <i>rcvr</i>.</li>
+<li>(4.3) &mdash; <code><i>SCHED</i>(<i>prom</i>)</code> is an object
+  initialized with:
+<ol style="list-style-type: none">
+  <li>(4.3.1) &mdash; if
+  <ins>
+    the expression <code>get_start_scheduler(<i>ev</i>)</code> is valid and
+  </ins>
+  <br/>&nbsp;&nbsp;
+  <code>same_as&lt;start_scheduler_type, remove_cvref_t&lt;decltype(get_start_scheduler(<i>ev</i>))&gt;&gt;</code>
+  <br/>
+  is `true`, <code>get_start_scheduler(<i>ev</i>)</code>;</li>
+  <li>(4.3.2) &mdash; otherwise,
+  <br/>&nbsp;&nbsp;
+  <code>start_scheduler_type(get_start_scheduler(<i>ev</i>), get_scheduler_allocator(<i>ev</i>))</code>
+  <br/>
+    if this expression is valid;</li>
+  <li>(4.3.3) &mdash; otherwise, <code>start_scheduler_type(get_start_scheduler(<i>ev</i>))</code>
+      if this expression is valid;</li>
+  <li>(4.3.4) &mdash; otherwise, <code>start_scheduler_type(get_scheduler_allocator(<i>ev</i>))</code> if this expression is valid;</li>
+  <li>(4.3.5) &mdash; otherwise, <code>start_scheduler_type()</code>
+        if this expression if valid;</li>
+  <li>(4.3.6) &mdash; otherwise, the program is ill-formed.</li>
+</ol>
+</li>
+</ol>
+</p>
+<p>-5- Finally, invokes <code><i>handle</i>.resume()</code>.</p>
+</blockquote>
+</blockquote>
+</li>
+</ol>
+
+</resolution>
+
+</issue>
