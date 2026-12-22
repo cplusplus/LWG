@@ -1,0 +1,177 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4673" status="New">
+<title>Incomplete resolution of LWG 4249 for `lazy_split_view`</title>
+<section><sref ref="[range.lazy.split.outer]"/></section>
+<submitter>Hewill Kang</submitter>
+<date>22 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+LWG <iref ref="4249"/> reports that iterating the nested ranges of a `lazy_split_view` 
+over an input range makes <code><i>outer-iterator</i></code> compare equal to
+`default_sentinel` too early: <code><i>inner-iterator</i></code> and <code><i>outer-iterator</i></code>
+advance the same underlying iterator, so after the last subrange has been read to the end, the outer iterator
+already "is at the end" although the loop still has to apply `++` to it.
+<p/>
+The final resolution adopted for LWG 4249 adds one line to the <i>tiny-range</i> branch of
+<code><i>outer-iterator</i>::operator++</code>:
+</p>
+<blockquote><pre>
+const auto end = ranges::end(<i>parent_</i>-&gt;<i>base_</i>);
+if (<i>current</i> == end) {
+  <i>trailing_empty_</i> = false;
+  return *this;
+}
+const auto [pbegin, pend] = subrange{<i>parent_</i>-&gt;<i>pattern_</i>};
+if (pbegin == pend) ++<i>current</i>;
+else if constexpr (<i>tiny-range</i>&lt;Pattern&gt;) {
+  <i>current</i> = ranges::find(std::move(<i>current</i>), end, *pbegin);
+  if (<i>current</i> != end) {
+    ++<i>current</i>;
+    if (<i>current</i> == end)
+      <i>trailing_empty_</i> = true;
+    <ins>else if constexpr (!forward_range&lt;V&gt;)
+      <i>trailing_empty_</i> = true;</ins>
+  }
+}
+</pre></blockquote>
+<p>
+That is, <code><i>trailing_empty_</i></code> is reused as an indicator for "another subrange follows". The reflector
+rationale was that the cases in which the two flags are `true` are disjoint. That is true, but it is not
+sufficient: the reused flag is now `true` while <code><i>current</i> != end</code>, and nothing resets it
+on the paths that end the iteration, and nothing sets it for the first subrange. This leads to the two problems below.
+<p/>
+<b>Problem 1: a spurious empty subrange.</b>
+<p/>
+If the last subrange is skipped without being traversed through its inner iterator, `ranges::find` in
+`operator++` searches for a delimiter but does not find one, advancing <code><i>current</i></code> to 
+`end`. Since <code><i>current</i></code> is now equal to `end`, the <code>if
+(<i>current</i> != end)</code> block is skipped, leaving <code><i>trailing_empty_</i></code> set to
+`true` from the previous call to `operator++`. Consequently, the iterator does not compare equal to 
+`default_sentinel`, and an extra empty subrange is produced:
+</p>
+<blockquote><pre>
+istringstream is{"1 0 2 0 3 0 4"};
+auto r = views::istream&lt;int&gt;(is)
+       | views::lazy_split(0)
+       | views::stride(2);
+println("{}", r); // should print [[1], [3]]
+</pre></blockquote>
+<p>
+Before LWG 4249 this prints `[[1], [3]]`; with the adopted wording it prints
+`[[1], [3], []]`. So an input that was handled correctly before LWG 4249 is 
+now handled incorrectly.
+<p/>
+<b>Problem 2: the past-the-end precondition is still violated for a source with a single subrange.</b>
+<p/>
+The first subrange is obtained by `begin()` and not by `operator++`, and
+<code><i>trailing_empty_</i></code> is initially `false`. If the source contains no delimiter, reading
+that subrange to the end makes the outer iterator compare equal to `default_sentinel` before
+the loop's `++`, which is exactly the situation of LWG 4249:
+</p>
+<blockquote><pre>
+istringstream is{"1 2 3"};
+auto r = views::istream&lt;int&gt;(is)
+       | views::lazy_split(0)
+       | views::stride(2);
+println("{}", r); // should print [[1, 2, 3]]
+</pre></blockquote>
+<p>
+This still fails the precondition check in `stride_view` with the adopted wording.
+<p/>
+A fix that keeps reusing <code><i>trailing_empty_</i></code> needs three changes: 
+clear the flag when no delimiter is found (Problem 1); initialize it in the constructor 
+(Problem 2); and, because of the constructor change, clear it in the empty-pattern 
+branch when the increment reaches `end`, since otherwise `lazy_split_view` with an 
+empty pattern produces an extra empty subrange. With these changes the line added 
+by LWG 4249 is redundant, and the proposed wording removes it.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="n5070"/>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[range.lazy.split.outer]"/> as indicated:</p>
+
+<blockquote>
+<p>
+-1- Many of the specifications in <sref ref="[range.lazy.split]"/> refer to
+the notional member <i>current</i> of <code><i>outer-iterator</i></code>. <i>current</i> 
+is equivalent to <code><i>current_</i></code> if `V` models `forward_range`, 
+and <code>*<i>parent_</i>-&gt;<i>current_</i></code> otherwise.
+<p/>
+<ins>-?- If `V` does not model `forward_range`, <code><i>trailing_empty_</i></code> is
+also used to indicate whether <code><i>outer-iterator</i></code> has a subrange to 
+iterate over.</ins>
+</p>
+<pre>
+constexpr explicit <i>outer-iterator</i>(<i>Parent</i>&amp; parent)
+  requires (!forward_range&lt;<i>Base</i>&gt;);
+</pre>
+<blockquote>
+<p>
+-2- <i>Effects:</i> Initializes <code><i>parent_</i></code> with `addressof(parent)` <ins>and
+<code><i>trailing_empty_</i></code> with 
+<code><i>current</i> != ranges::end(<i>parent_</i>-&gt;<i>base_</i>)</code></ins>.
+<p/>
+[&hellip;]
+</p>
+</blockquote>
+<pre>
+constexpr <i>outer-iterator</i>&amp; operator++();
+</pre>
+<blockquote>
+<p>
+-6- <i>Effects:</i> Equivalent to:
+</p>
+<blockquote><pre>
+const auto end = ranges::end(<i>parent_</i>-&gt;<i>base_</i>);
+if (<i>current</i> == end) {
+  <i>trailing_empty_</i> = false;
+  return *this;
+}
+const auto [pbegin, pend] = subrange{<i>parent_</i>-&gt;<i>pattern_</i>};
+if (pbegin == pend)<ins> {</ins> 
+  ++<i>current</i>;
+<ins>  if constexpr (!forward_range&lt;V&gt;)
+    if (<i>current</i> == end)
+      <i>trailing_empty_</i> = false;
+}</ins> else if constexpr (<i>tiny-range</i>&lt;Pattern&gt;) {
+  <i>current</i> = ranges::find(std::move(<i>current</i>), end, *pbegin);
+  if (<i>current</i> != end) {
+    ++<i>current</i>;
+    if (<i>current</i> == end)
+      <i>trailing_empty_</i> = true;
+    <del>else if constexpr (!forward_range&lt;V&gt;)
+      <i>trailing_empty_</i> = true;</del>
+  } <ins>else if constexpr (!forward_range&lt;V&gt;)
+    <i>trailing_empty_</i> = false;</ins>
+}
+else {
+  do {
+    auto [b, p] = ranges::mismatch(<i>current</i>, end, pbegin, pend);
+    if (p == pend) {
+      <i>current</i> = b;
+      if (<i>current</i> == end)
+        <i>trailing_empty_</i> = true;
+      break;            <i>// The pattern matched; skip it</i>
+    }
+  } while (++<i>current</i> != end);
+}
+return *this;
+</pre></blockquote>
+</blockquote>
+</blockquote>
+</li>
+</ol>
+
+</resolution>
+
+</issue>
