@@ -1,0 +1,91 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4671" status="New">
+<title>`packaged_task::operator()` and `make_ready_at_thread_exit` should forward their arguments</title>
+<section><sref ref="[futures.task.members]"/></section>
+<submitter>Sergey Zubkov</submitter>
+<date>20 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+<sref ref="[futures.task.members]"/> p22 and p25 specify that
+`packaged_task::operator()(ArgTypes... args)` and
+`make_ready_at_thread_exit(ArgTypes... args)` call the stored task "as if
+by <tt><i>INVOKE</i>&lt;R&gt;(f, t<sub>1</sub>, t<sub>2</sub>, ..., t<sub><i>N</i></sub>)</tt>", 
+where "<tt>t<sub>1</sub>, t<sub>2</sub>, &hellip;, t<sub><i>N</i></sub></tt> 
+are the values in `args...`". Those are lvalues, 
+so as specified, a `packaged_task` whose call signature has a parameter 
+of a move-only type cannot be called:
+</p>
+<blockquote><pre>
+std::packaged_task&lt;int(std::unique_ptr&lt;int&gt;)&gt;
+t([](std::unique_ptr&lt;int&gt; p) { return *p; });
+
+t(std::make_unique&lt;int&gt;(42)); // <i>INVOKE</i>&lt;R&gt;(f, t1) would copy t1
+</pre></blockquote>
+<p>
+This is inconsistent with the <i>Mandates</i> of the constructor from a
+callable entity (p4), <tt>is_invocable_r_v&lt;R, decay_t&lt;F&gt;&amp;, ArgTypes...&gt;</tt>,
+which checks invocation with rvalue arguments, and with the other call
+wrappers whose call operators take `ArgTypes...` by value:
+`function::operator()` (<sref ref="[func.wrap.func.inv]"/>), `move_only_function`,
+`copyable_function` and `function_ref` all use 
+<tt><i>INVOKE</i>&lt;R&gt;(..., std::forward&lt;ArgTypes&gt;(args)...)</tt>.
+<p/>
+libstdc++, libc++ and MSVC STL already forward the arguments in both
+functions; the example above compiles with all three.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="n5070"/>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[futures.task.members]"/> as indicated:</p>
+
+<blockquote>
+<pre>
+void operator()(ArgTypes... args);
+</pre>
+<blockquote>
+<p>
+-22- <i>Effects</i>: As if by <tt><i>INVOKE</i>&lt;R&gt;(f, <del>t<sub>1</sub>, t<sub>2</sub>, 
+&hellip; , t<sub><i>N</i></sub></del><ins>std::forward&lt;ArgTypes&gt;(args)...</ins>)</tt> 
+(<sref ref="[func.require]"/>), where `f` is the stored task of `*this` <del>and
+<tt>t<sub>1</sub>, t<sub>2</sub>, &hellip; , t<sub><i>N</i></sub></tt> are the values in 
+`args...`</del>. If the task returns normally, the return value is stored as the asynchronous 
+result in the shared state of `*this`, otherwise the exception thrown by the task is stored. 
+The shared state of `*this` is made ready, and any threads blocked in a function waiting for 
+the shared state of `*this` to become ready are unblocked.
+<p/>
+[&hellip;]
+</p>
+</blockquote>
+<pre>
+void make_ready_at_thread_exit(ArgTypes... args);
+</pre>
+<blockquote>
+<p>
+-25- Effects: As if by <tt><i>INVOKE</i>&lt;R&gt;(f, <del>t<sub>1</sub>, t<sub>2</sub>, &hellip; , 
+t<sub><i>N</i></sub></del><ins>std::forward&lt;ArgTypes&gt;(args)...</ins>)</tt> 
+(<sref ref="[func.require]"/>), where `f` is the stored task <del>and <tt>t<sub>1</sub>, 
+t<sub>2</sub>, &hellip; , t<sub><i>N</i></sub></tt> are the values in `args...`</del>. 
+If the task returns normally, the return value is stored as the asynchronous result 
+in the shared state of `*this`, otherwise the exception thrown by the task is stored.
+In either case, this is done without making that state ready (<sref ref="[futures.state]"/>) 
+immediately. Schedules the shared state to be made ready when the current thread exits, 
+after all objects with thread storage duration associated with the current thread have been destroyed.
+</p>
+</blockquote>
+</blockquote>
+</li>
+</ol>
+
+</resolution>
+
+</issue>
