@@ -1,0 +1,69 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4672" status="New">
+<title>Availability of special member functions of `generator::promise_type`</title>
+<section><sref ref="[coro.generator.promise]"/></section>
+<submitter>Jiang An</submitter>
+<date>21 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+Per <sref ref="[coro.generator.promise]"/>, the current specification of `generator::promise_type` 
+is arguably requiring that the type is `semiregular`, because all shown exposition-only non-static 
+data members are `semiregular`, and the specification shows no explicitly declared special member function.
+<p/>
+libstdc++ and MSVC STL are actually making `generator::promise_type semiregular` at this moment. 
+However, libc++ is attempting <a href="https://llvm.org/PR241803">another implementation strategy</a>, 
+which seemingly requires less indirections, and renders the defaulted special member functions deleted 
+in C++23.
+<p/>
+Given it doesn't seem quite meaningful to copy or move a promise object of a coroutine, perhaps the 
+current wording is somehow unintended. Maybe it's better to delete copy/move functions for 
+`generator::promise_type` to avoid exposing divergence of reasonable implementation strategy.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="n5070"/>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[coro.generator.promise]"/> as indicated:</p>
+
+<blockquote>
+<blockquote>
+<pre>
+namespace std {
+  template&lt;class Ref, class Val, class Allocator&gt;
+  class generator&lt;Ref, Val, Allocator&gt;::promise_type {
+  public:
+    <ins>promise_type() noexcept = default;
+
+    promise_type(const promise_type&amp;) noexcept = delete;
+    promise_type&amp; operator=(const promise_type&amp;) noexcept = delete;</ins>
+    
+    generator get_return_object() noexcept;
+    [&hellip;]
+  };
+}
+</pre>
+</blockquote>
+<p>
+<ins>-?- Each specialization of <tt>generator&lt;Ref, Val, Allocator&gt;::promise_type</tt> 
+models `default_initializable`.</ins>
+</p>
+<pre>
+generator get_return_object() noexcept;
+</pre>
+[&hellip;]
+</blockquote>
+</li>
+</ol>
+
+</resolution>
+
+</issue>
