@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4670" status="New">
+<title>Should facet class be required to have public and unambiguous inheritance from `std::locale::facet`?</title>
+<section><sref ref="[locale.facet]"/></section>
+<submitter>Jiang An</submitter>
+<date>20 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<p>
+Currently <sref ref="[locale.facet]"/> p1 reads:
+</p>
+<blockquote style="border-left: 3px solid #ccc;padding-left: 15px;">
+<p>
+[&hellip;] A class is a <i>facet</i> if it is publicly derived from another facet, 
+or if it is a class derived from `locale::facet` and contains a publicly accessible 
+declaration as follows:
+</p>
+<blockquote><pre>
+static ::std::locale::id id;
+</pre></blockquote>
+</blockquote>
+<p>
+It seems that the we haven't required that `locale::facet` to be a public and ambiguous base class. 
+Also, it seems that we haven't excluded the cases where the id member is ambiguous. Currently, MSVC STL 
+and libc++ effectively require public and unambiguous inheritance from `locale::facet`, while 
+libstdc++ (since C++11 mode) doesn't (<a href="https://godbolt.org/z/hTvh89Pra">demo</a>).
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="n5070"/>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[locale.facet]"/> as indicated:</p>
+
+<blockquote>
+<blockquote>
+<pre>
+namespace std {
+  class locale::facet {
+  protected:
+    explicit facet(size_t refs = 0);
+    virtual ~facet();
+    facet(const facet&amp;) = delete;
+    void operator=(const facet&amp;) = delete;
+  };
+}
+</pre>
+</blockquote>
+<p>
+-1- Class `facet` is the base class for locale feature sets. A class <ins>C</ins> is a 
+<i>facet</i> if it is publicly <del>derived from another facet, or if it is a 
+class</del><ins>and unambiguously</ins> derived from `locale::facet` 
+<del>and contains a publicly accessible declaration as follows: (footnote 191)</del>
+</p>
+<blockquote><pre>
+<del>static ::std::locale::id id;</del>
+</pre></blockquote>
+<p>
+<ins>, and <i>qualified-id</i> `C::id` denotes a static data member of type `locale::id` 
+with static storage duration.</ins>
+</p>
+</blockquote>
+</li>
+</ol>
+
+</resolution>
+
+</issue>
