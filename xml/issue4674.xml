@@ -31,6 +31,10 @@ The overload taking an `int` count has a related wording problem. Its parameter 
 but <sref ref="[simd.bit]"/>/23 uses `s`, the parameter name for `rotl` and `rotr`. 
 See <a href="https://github.com/cplusplus/draft/pull/9497#issuecomment-7909053483">
 the discussion on PR #9497</a>.
+<p/>
+The proposed handling of large counts follows 
+<a href="https://lists.isocpp.org/std-discussion/2026/12/3586.php">Jan Schultke's 
+suggestion on std-discussion</a>.
 </p>
 </discussion>
 
@@ -41,7 +45,7 @@ This wording is relative to <paper num="n5070"/>.
 
 <ol>
 <li>
-<p>Modify <sref ref="[range.lazy.split.outer]"/> as indicated:</p>
+<p>Modify <sref ref="[simd.bit]"/> as indicated:</p>
 
 <blockquote>
 <pre>
