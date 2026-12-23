@@ -43,8 +43,8 @@ namespace std {
   public:
     <ins>promise_type() noexcept = default;
 
-    promise_type(const promise_type&amp;) noexcept = delete;
-    promise_type&amp; operator=(const promise_type&amp;) noexcept = delete;</ins>
+    promise_type(const promise_type&amp;) = delete;
+    promise_type&amp; operator=(const promise_type&amp;) = delete;</ins>
     
     generator get_return_object() noexcept;
     [&hellip;]
