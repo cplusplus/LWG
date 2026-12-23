@@ -1,0 +1,166 @@
+<?xml version='1.0' encoding='utf-8' standalone='no'?>
+<!DOCTYPE issue SYSTEM "lwg-issue.dtd">
+
+<issue num="4674" status="New">
+<title>Count handling in both overloads of `simd::bit_repeat`</title>
+<section><sref ref="[simd.bit]"/></section>
+<submitter>Abhinav Agarwal</submitter>
+<date>22 Dec 2026</date>
+<priority>99</priority>
+
+<discussion>
+<blockquote><pre>
+using V = std::simd::vec&lt;unsigned, 1&gt;;
+auto x = std::simd::bit_repeat(V{1u}, V{UINT_MAX});
+</pre></blockquote>
+<p>
+`UINT_MAX` satisfies the precondition <tt>v1[i] &gt; 0</tt> in <sref ref="[simd.bit]"/> p18. 
+But paragraph 19 specifies the result using
+</p>
+<blockquote><pre>
+std::bit_repeat(v0[i], static_cast&lt;int&gt;(v1[i]))
+</pre></blockquote>
+<p>
+Here the conversion to int yields `-1` (<sref ref="[conv.integral]"/> p3), violating the 
+scalar overload's precondition that the count be positive (<sref ref="[bit.permute]"/> p6).
+<p/>
+For a count at least as large as the element width, the repeat formula in 
+<sref ref="[bit.permute]"/> p7 leaves every bit in its original position.
+<p/>
+The overload taking an `int` count has a related wording problem. Its parameter is named `l`, 
+but <sref ref="[simd.bit]"/>/23 uses `s`, the parameter name for `rotl` and `rotr`. 
+See <a href="https://github.com/cplusplus/draft/pull/9497#issuecomment-7909053483">
+the discussion on PR #9497</a>.
+</p>
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="n5070"/>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[range.lazy.split.outer]"/> as indicated:</p>
+
+<blockquote>
+<pre>
+template&lt;<i>simd-vec-type</i> V0, <i>simd-vec-type</i> V1&gt;
+  constexpr V0 rotl(const V0&amp; v0, const V1&amp; v1) noexcept;
+template&lt;<i>simd-vec-type</i> V0, <i>simd-vec-type</i> V1&gt;
+  constexpr V0 rotr(const V0&amp; v0, const V1&amp; v1) noexcept;
+<del>template&lt;<i>simd-integral</i> V0, <i>simd-integral</i> V1&gt;
+  constexpr V0 bit_repeat(const V0&amp; v0, const V1&amp; v1);</del>
+</pre>
+<blockquote>
+<p>
+-17- <i>Constraints</i>:
+</p>
+<ol style="list-style-type: none">
+<li><p>
+(17.1) &mdash; The type `V0::value_type` is an unsigned integer type (<sref ref="[basic.fundamental]"/>),
+</p></li>
+<li><p>
+(17.2) &mdash; the type `V1::value_type` models `integral`,
+</p></li>
+<li><p>
+(17.3) &mdash; `V0::size() == V1::size()` is `true`, and
+</p></li>
+<li><p>
+(17.4) &mdash; `sizeof(typename V0::value_type) == sizeof(typename V1::value_type)` is `true`.
+</p></li>
+</ol>
+<p>
+<del>-18- <i>Preconditions</i>: For `bit_repeat`, <tt>v1[<i>i</i>] &gt; 0</tt> is `true` for all 
+<tt><i>i</i></tt> in the range `[0, V0::size())`.</del>
+<p/>
+-19- <i>Returns</i>: A `basic_vec` object where the <tt><i>i</i></tt><sup>th</sup> element is 
+initialized to the result of <tt><i>bit-func</i>(v0[<i>i</i>], static_cast&lt;int&gt;(v1[<i>i</i>]))</tt> 
+for all <tt><i>i</i></tt> in the range `[0, V0::size())`, where <tt><i>bit-func</i></tt> is 
+the corresponding scalar function from <tt>&lt;bit&gt;</tt>.
+<p/>
+<del>-20- <i>Remarks</i>: A function call expression that violates the precondition in the 
+<i>Preconditions</i>: element is not a core constant expression (<sref ref="[expr.const.core]"/>).</del>
+</p>
+</blockquote>
+<pre>
+<ins>template&lt;<i>simd-integral</i> V0, <i>simd-integral</i> V1&gt;
+  constexpr V0 bit_repeat(const V0&amp; v0, const V1&amp; v1);</ins>
+</pre>
+<blockquote>
+<p>
+<ins>-?- <i>Constraints</i>:</ins>
+</p>
+<ol style="list-style-type: none">
+<li><p>
+<ins>(?.1) &mdash; The type `V0::value_type` is an unsigned integer type (<sref ref="[basic.fundamental]"/>),</ins>
+</p></li>
+<li><p>
+<ins>(?.2) &mdash; the type `V1::value_type` models `integral`,</ins>
+</p></li>
+<li><p>
+<ins>(?.3) &mdash; `V0::size() == V1::size()` is `true`, and</ins>
+</p></li>
+<li><p>
+<ins>(?.4) &mdash; `sizeof(typename V0::value_type) == sizeof(typename V1::value_type)` is `true`.</ins>
+</p></li>
+</ol>
+<p>
+<ins>-?- <i>Preconditions</i>: <tt>v1[<i>i</i>] &gt; 0</tt> is `true` for all <tt><i>i</i></tt> 
+in the range `[0, V0::size())`.</ins>
+<p/>
+<ins>-?- <i>Returns</i>: A `basic_vec` object where, for all <tt><i>i</i></tt> in the range 
+`[0, V0::size())`, the <tt><i>i</i></tt><sup>th</sup> element is initialized to <tt>v0[<i>i</i>]</tt> 
+if <tt>v1[<i>i</i>]</tt> is greater than the width of `V0::value_type`, and to the result of 
+<tt>std::bit_repeat(v0[<i>i</i>], static_cast&lt;int&gt;(v1[<i>i</i>]))</tt> otherwise.</ins>
+<p/>
+<ins>-?- <i>Remarks</i>: A function call expression that violates the precondition in the 
+<i>Preconditions</i>: element is not a core constant expression (<sref ref="[expr.const.core]"/>).
+</ins>
+</p>
+</blockquote>
+<pre>
+template&lt;<i>simd-vec-type</i> V&gt; constexpr V rotl(const V&amp; v, int s) noexcept;
+template&lt;<i>simd-vec-type</i> V&gt; constexpr V rotr(const V&amp; v, int s) noexcept;
+<del>template&lt;<i>simd-integral</i> V&gt; constexpr V bit_repeat(const V&amp; v, int l);</del>
+</pre>
+<blockquote>
+<p>
+-21- <i>Constraints</i>: The type `V::value_type` is an unsigned integer type (<sref ref="[basic.fundamental]"/>).
+<p/>
+<del>-22- <i>Preconditions</i>: For `bit_repeat`, <tt>l &gt; 0</tt> is `true`.</del>
+<p/>
+-23- <i>Returns</i>: A `basic_vec` object where the <tt><i>i</i></tt><sup>th</sup> 
+element is initialized to the result of <tt><i>bit-func</i>(v[<i>i</i>], s)</tt> for 
+all <tt><i>i</i></tt> in the range <tt>[0, V::size())</tt>, where <tt><i>bit-func</i></tt> 
+is the corresponding scalar function from <tt>&lt;bit&gt;</tt>.
+<p/>
+<del>-24- <i>Remarks</i>: A function call expression that violates the precondition in the 
+<i>Preconditions</i>: element is not a core constant expression (<sref ref="[expr.const.core]"/>).</del>
+</p>
+</blockquote>
+<pre>
+<ins>template&lt;<i>simd-integral</i> V&gt; constexpr V bit_repeat(const V&amp; v, int l);</ins>
+</pre>
+<blockquote>
+<p>
+<ins>-?- <i>Constraints</i>: The type `V::value_type` is an unsigned integer type (<sref ref="[basic.fundamental]"/>).</ins>
+<p/>
+<ins>-?- <i>Preconditions</i>: <tt>l &gt; 0</tt> is `true`.</ins>
+<p/>
+<ins>-?- <i>Returns</i>: A `basic_vec` object where the <tt><i>i</i></tt><sup>th</sup> 
+element is initialized to the result of <tt>std::bit_repeat(v[<i>i</i>], l)</tt> for all 
+<tt><i>i</i></tt> in the range `[0, V::size())`.</ins>
+<p/>
+<ins>-?- <i>Remarks</i>: A function call expression that violates the precondition in the 
+<i>Preconditions</i>: element is not a core constant expression (<sref ref="[expr.const.core]"/>).
+</ins>
+</p>
+</blockquote>
+</blockquote>
+</li>
+</ol>
+
+</resolution>
+
+</issue>
