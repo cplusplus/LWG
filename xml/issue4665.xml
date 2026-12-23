@@ -82,10 +82,10 @@ public:
   using layout_type = layout_blas_packed;
   
   // <i><sref ref="[linalg.layout.packed.cons]"/>, constructors</i>
-  constexpr mapping() noexcept = default;
-  constexpr mapping(const mapping&amp;) noexcept 
+  constexpr mapping() noexcept 
     <ins>requires (extents_type{}.extent(0) == extents_type{}.extent(1))</ins>
     = default;
+  constexpr mapping(const mapping&amp;) noexcept = default;
   constexpr mapping(const extents_type&amp;) noexcept;
   [&hellip;]
 };
