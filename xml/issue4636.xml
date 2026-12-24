@@ -35,9 +35,8 @@ problem that the load instructions involved for such a volatile access may not p
 the value representation, which may be observable by a program if the object was not 
 actually volatile.
 </p>
-</discussion>
 
-<resolution>
+<superseded>
 <p>
 This wording is relative to <paper num="N5054"/>.
 </p>
@@ -57,6 +56,62 @@ template&lt;class To, class From&gt;
 [&hellip;]
 <p/>
 <ins>-?- <i>Mandates</i>: <tt>is_volatile_v&lt;From&gt;</tt> is `false`.</ins>
+<p/>
+-2- <i>Constant When</i>: Neither `To` nor `From` has constexpr-unknown representation 
+(<sref ref="[expr.const.core]"/>).
+</p>
+</blockquote>
+</blockquote>
+
+</li>
+
+</ol>
+</superseded>
+
+<note>2026-12-24; Jiang An comments and provides new wording</note>
+
+<p>
+The original proposed resolution was incomplete, because it didn't touch the case where 
+`From` is not volatile but has a volatile-qualified non-static data member.
+</p>
+
+</discussion>
+
+<resolution>
+<p>
+This wording is relative to <paper num="N5070"/>.
+</p>
+
+<ol>
+<li>
+<p>Modify <sref ref="[bit.cast]"/> as indicated:</p>
+
+<blockquote>
+<pre>
+template&lt;class To, class From&gt;
+  constexpr To bit_cast(const From&amp; from) noexcept;
+</pre>
+<blockquote>
+<p>
+-1- <i>Constraints</i>: 
+<p/>
+[&hellip;]
+<p/>
+<ins>
+-?- For each type `T`, let <tt><i>has-volatile-data</i>&lt;T&gt;</tt> be `true` if
+</ins>
+<ul>
+<li>
+<ins><tt>is_volatile_v&lt;T&gt;</tt> is `true`, or</ins>
+</li>
+<li>
+<ins>`T` is a class type and has at least one non-static data member of type `U` such that 
+<tt><i>has-volatile-data</i>&lt;U&gt;</tt> is `true`.</ins>
+</li>
+</ul>
+<ins>Otherwise, let <tt><i>has-volatile-data</i>&lt;T&gt;</tt> be `false`.</ins>
+<p/>
+<ins>-?- <i>Mandates</i>: <tt><i>has-volatile-data</i>&lt;From&gt;</tt> is `false`.</ins>
 <p/>
 -2- <i>Constant When</i>: Neither `To` nor `From` has constexpr-unknown representation 
 (<sref ref="[expr.const.core]"/>).
